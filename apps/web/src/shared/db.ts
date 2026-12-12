@@ -87,6 +87,14 @@ class ChessCoachDatabase extends Dexie {
     this.version(3).stores({
       games: "id, finishedAt, result, ownerId, syncedAt",
     });
+    this.version(4)
+      .stores({
+        secrets: "key",
+      })
+      .upgrade(async (transaction) => {
+        // Las API keys ya no se persisten: se borran las que quedaron guardadas.
+        await transaction.table("secrets").delete("coach.key");
+      });
   }
 }
 

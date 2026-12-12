@@ -89,6 +89,39 @@
   color: var(--muted);
 }
 
+.keyRow {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.keyRow input {
+  flex: 1;
+  min-width: 0;
+}
+
+.forget {
+  flex-shrink: 0;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+
+.forget:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.keyHint {
+  margin: 0;
+  font-size: 0.66rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
 .label {
   font-family: var(--font-mono);
   font-size: 0.62rem;

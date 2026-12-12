@@ -3,6 +3,7 @@ import type { GameReport } from "@hearty22/chess-core";
 
 import { askCoach, fetchCoachConfig, type CoachConfig, type CoachResponse } from "./coach-client";
 import { useAuth } from "../auth/auth-context";
+import { useCoachKeys } from "./coach-key-context";
 import { secretRepository } from "../../shared/db";
 import { pullSettings, pushSettings } from "../../shared/games-api";
 import styles from "./CoachPanel.module.css";
@@ -17,7 +18,6 @@ const SECRET_KEYS = {
   provider: "coach.provider",
   model: "coach.model",
   reasoning: "coach.reasoning",
-  key: "coach.key",
 } as const;
 
 function candidatePlies(report: GameReport): number[] {
@@ -30,13 +30,14 @@ function candidatePlies(report: GameReport): number[] {
 
 export function CoachPanel({ report, onSelectPly, onNotice }: CoachPanelProps) {
   const { user } = useAuth();
+  const { getKey, setKey, clearKey } = useCoachKeys();
   const [config, setConfig] = useState<CoachConfig | null>(null);
   const [configError, setConfigError] = useState<string | null>(null);
   const [provider, setProvider] = useState("deepseek");
   const [model, setModel] = useState("deepseek-v4-flash");
   const [reasoning, setReasoning] = useState("medium");
-  const [apiKey, setApiKey] = useState("");
   const [question, setQuestion] = useState("");
+  const apiKey = getKey(provider);
   const [selected, setSelected] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<CoachResponse | null>(null);
@@ -66,18 +67,16 @@ export function CoachPanel({ report, onSelectPly, onNotice }: CoachPanelProps) {
     hydrated.current = false;
 
     void (async () => {
-      const [storedProvider, storedModel, storedReasoning, storedKey] = await Promise.all([
+      const [storedProvider, storedModel, storedReasoning] = await Promise.all([
         secretRepository.get(SECRET_KEYS.provider),
         secretRepository.get(SECRET_KEYS.model),
         secretRepository.get(SECRET_KEYS.reasoning),
-        secretRepository.get(SECRET_KEYS.key),
       ]);
       if (!active) return;
 
       if (storedProvider) setProvider(storedProvider);
       if (storedModel) setModel(storedModel);
       if (storedReasoning) setReasoning(storedReasoning);
-      if (storedKey) setApiKey(storedKey);
 
       if (user) {
         const remote = await pullSettings().catch(() => null);
@@ -173,7 +172,6 @@ export function CoachPanel({ report, onSelectPly, onNotice }: CoachPanelProps) {
         signal: controller.signal,
       });
       setResult(response);
-      await secretRepository.set(SECRET_KEYS.key, apiKey);
     } catch (cause) {
       if (!controller.signal.aborted) {
         setError(cause instanceof Error ? cause.message : "El coach no pudo responder");
@@ -263,15 +261,31 @@ export function CoachPanel({ report, onSelectPly, onNotice }: CoachPanelProps) {
           </div>
 
           {config.mode === "byok" && (
-            <label className={styles.field}>
-              <span>API key (queda en tu navegador)</span>
-              <input
-                type="password"
-                value={apiKey}
-                placeholder="sk-..."
-                onChange={(event) => setApiKey(event.target.value)}
-              />
-            </label>
+            <div className={styles.field}>
+              <span>API key (solo en esta pestaña)</span>
+              <div className={styles.keyRow}>
+                <input
+                  type="password"
+                  value={apiKey}
+                  placeholder="sk-..."
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(event) => setKey(provider, event.target.value)}
+                />
+                {apiKey.length > 0 && (
+                  <button
+                    type="button"
+                    className={styles.forget}
+                    onClick={() => clearKey(provider)}
+                  >
+                    Olvidar
+                  </button>
+                )}
+              </div>
+              <p className={styles.keyHint}>
+                No se guarda. Al recargar o cerrar la pestaña tenés que pegarla de nuevo.
+              </p>
+            </div>
           )}
 
           {recommended && (

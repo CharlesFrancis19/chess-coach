@@ -18,6 +18,10 @@ La persistencia actual es local, en IndexedDB, base `chess-coach`, gestionada co
 | `playerColor`   | `white` \| `black`                 |             |
 | `moveCount`     | number                             |             |
 
+## Versión 4
+
+Se elimina la clave `coach.key` de `secrets` durante la migración. Las API keys ya no se persisten: viven solo en memoria. La tabla `secrets` queda para preferencias no secretas.
+
 ## Versión 3
 
 Se agregan índices para la sincronización por usuario:
@@ -67,14 +71,13 @@ Claves usadas por el cliente:
 - `coach.provider`
 - `coach.model`
 - `coach.reasoning`
-- `coach.key` (API key, solo en el navegador)
 
 ## Reglas
 
 - `GameReport` incluye `engine`, `game`, `plies`, `metrics`, `weaknesses` y `generatedAt`.
 - Las evaluaciones se cachean por FEN y profundidad; cambiar el motor o la profundidad invalida la entrada.
 - El reporte se guarda una vez por partida (`gameId` único).
-- La key nunca se escribe fuera de IndexedDB.
+- La API key no se escribe en ninguna tabla: vive solo en memoria durante la sesión.
 
 ## Límites operativos
 

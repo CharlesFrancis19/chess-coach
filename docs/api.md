@@ -41,10 +41,10 @@ Proveedores: `deepseek`, `openai`, `anthropic`, `google`.
 
 ### Headers
 
-| Header         | Requerido en modo | Valor               |
-| -------------- | ----------------- | ------------------- |
-| `content-type` | siempre           | `application/json`  |
-| `x-coach-key`  | `byok`            | API key del usuario |
+| Header         | Requerido en modo | Valor                                              |
+| -------------- | ----------------- | -------------------------------------------------- |
+| `content-type` | siempre           | `application/json`                                 |
+| `x-coach-key`  | `byok`            | API key del usuario (no se persiste en el cliente) |
 
 ### Body
 
