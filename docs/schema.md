@@ -18,6 +18,17 @@ La persistencia actual es local, en IndexedDB, base `chess-coach`, gestionada co
 | `playerColor`   | `white` \| `black`                 |             |
 | `moveCount`     | number                             |             |
 
+## Versión 3
+
+Se agregan índices para la sincronización por usuario:
+
+| Campo      | Tipo        | Uso                                     |
+| ---------- | ----------- | --------------------------------------- |
+| `ownerId`  | string?     | id del usuario o `local` para anónimas  |
+| `syncedAt` | ISO string? | marca de sincronización con el servidor |
+
+Las partidas con `ownerId` del usuario se suben a `/api/games`; las anónimas quedan en `local` hasta que se importan.
+
 ## Versión 2
 
 Se agregan tres tablas. La migración de Dexie es automática.
@@ -91,6 +102,8 @@ Base del servidor (Drizzle + postgres-js). Migraciones en `apps/api/drizzle/`.
 - `oauth_accounts` guarda la vinculación con GitHub; `email_verified_at` se completa al crear la cuenta por OAuth.
 - `reports.report` es el `GameReport` completo.
 - La API key no se guarda en Postgres.
+- `games.id` lo genera el cliente para que la sincronización sea idempotente.
+- Topes: PGN 50 KB, 400 plies por reporte, 50 partidas por listado.
 
 ```bash
 pnpm --filter @hearty22/chess-api db:generate

@@ -33,6 +33,12 @@ Guardar keys de terceros implica cifrarlas en reposo, administrar una master key
 - Mismo límite de 10 inicios/callbacks por minuto por IP.
 - El client secret nunca sale del servidor.
 
+## Autorización
+
+- Cada consulta de partidas, reportes y settings filtra por `user_id`.
+- Un usuario no puede leer ni escribir partidas de otro: responde `404`, no `403`, para no filtrar existencia.
+- Los tests cubren el aislamiento entre dos cuentas.
+
 ## Transporte
 
 - Todo el tráfico va por HTTPS.
@@ -63,7 +69,8 @@ Guardar keys de terceros implica cifrarlas en reposo, administrar una master key
 ## Limitaciones actuales
 
 - Sin dominio verificado no hay verificación de email ni recuperación de contraseña. Si se pierde la contraseña y no hay GitHub vinculado, la cuenta no se recupera.
-- Las partidas y reportes todavía viven solo en IndexedDB; la sincronización por usuario llega en la próxima fase.
+- Sin dominio verificado no hay recuperación de contraseña por email.
 - GitHub OAuth requiere crear la OAuth App y configurar las variables de entorno.
 - No hay cuotas por usuario; el rate limit es por IP.
-- La API no guarda historial de partidas: si el navegador se limpia, se pierden partidas y reportes locales.
+- La API guarda las partidas de usuarios con sesión; las anónimas viven solo en IndexedDB.
+- La CSP de la web permite `unsafe-inline` en estilos porque el tablero usa atributos `style`; los scripts quedan restringidos a `self` y `wasm-unsafe-eval`.

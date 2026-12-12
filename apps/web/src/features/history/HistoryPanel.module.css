@@ -28,6 +28,16 @@
   color: var(--muted);
 }
 
+.importRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+}
+
 .list {
   display: flex;
   flex-direction: column;

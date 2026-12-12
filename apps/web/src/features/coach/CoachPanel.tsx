@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { GameReport } from "@hearty22/chess-core";
 
 import { askCoach, fetchCoachConfig, type CoachConfig, type CoachResponse } from "./coach-client";
+import { useAuth } from "../auth/auth-context";
 import { secretRepository } from "../../shared/db";
+import { pullSettings, pushSettings } from "../../shared/games-api";
 import styles from "./CoachPanel.module.css";
 
 interface CoachPanelProps {
@@ -27,6 +29,7 @@ function candidatePlies(report: GameReport): number[] {
 }
 
 export function CoachPanel({ report, onSelectPly, onNotice }: CoachPanelProps) {
+  const { user } = useAuth();
   const [config, setConfig] = useState<CoachConfig | null>(null);
   const [configError, setConfigError] = useState<string | null>(null);
   const [provider, setProvider] = useState("deepseek");
@@ -39,6 +42,7 @@ export function CoachPanel({ report, onSelectPly, onNotice }: CoachPanelProps) {
   const [result, setResult] = useState<CoachResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
+  const hydrated = useRef(false);
 
   const candidates = useMemo(() => candidatePlies(report), [report]);
   const providerConfig = config?.providers.find((entry) => entry.id === provider);
@@ -58,26 +62,59 @@ export function CoachPanel({ report, onSelectPly, onNotice }: CoachPanelProps) {
   }, []);
 
   useEffect(() => {
-    void Promise.all([
-      secretRepository.get(SECRET_KEYS.provider),
-      secretRepository.get(SECRET_KEYS.model),
-      secretRepository.get(SECRET_KEYS.reasoning),
-      secretRepository.get(SECRET_KEYS.key),
-    ]).then(([storedProvider, storedModel, storedReasoning, storedKey]) => {
-      if (storedProvider) {
-        setProvider(storedProvider);
+    let active = true;
+    hydrated.current = false;
+
+    void (async () => {
+      const [storedProvider, storedModel, storedReasoning, storedKey] = await Promise.all([
+        secretRepository.get(SECRET_KEYS.provider),
+        secretRepository.get(SECRET_KEYS.model),
+        secretRepository.get(SECRET_KEYS.reasoning),
+        secretRepository.get(SECRET_KEYS.key),
+      ]);
+      if (!active) return;
+
+      if (storedProvider) setProvider(storedProvider);
+      if (storedModel) setModel(storedModel);
+      if (storedReasoning) setReasoning(storedReasoning);
+      if (storedKey) setApiKey(storedKey);
+
+      if (user) {
+        const remote = await pullSettings().catch(() => null);
+        if (active && remote) {
+          setProvider(remote.provider);
+          setModel(remote.model);
+          setReasoning(remote.reasoning);
+        }
       }
-      if (storedModel) {
-        setModel(storedModel);
-      }
-      if (storedReasoning) {
-        setReasoning(storedReasoning);
-      }
-      if (storedKey) {
-        setApiKey(storedKey);
-      }
-    });
-  }, []);
+
+      if (active) hydrated.current = true;
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  useEffect(() => {
+    if (!hydrated.current) {
+      return;
+    }
+
+    void secretRepository.set(SECRET_KEYS.provider, provider);
+    void secretRepository.set(SECRET_KEYS.model, model);
+    void secretRepository.set(SECRET_KEYS.reasoning, reasoning);
+
+    if (!user) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      void pushSettings({ provider, model, reasoning }).catch(() => undefined);
+    }, 600);
+
+    return () => clearTimeout(timer);
+  }, [provider, model, reasoning, user]);
 
   useEffect(() => {
     setSelected(candidates.slice(0, 3));

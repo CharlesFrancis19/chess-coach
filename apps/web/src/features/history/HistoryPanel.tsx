@@ -5,6 +5,9 @@ import styles from "./HistoryPanel.module.css";
 interface HistoryPanelProps {
   games: readonly SavedGame[];
   reportGameIds: ReadonlySet<string>;
+  localCount?: number;
+  importing?: boolean;
+  onImportLocal?: () => void;
   onOpenReport: (gameId: string) => void;
 }
 
@@ -18,7 +21,14 @@ function download(game: SavedGame): void {
   URL.revokeObjectURL(url);
 }
 
-export function HistoryPanel({ games, reportGameIds, onOpenReport }: HistoryPanelProps) {
+export function HistoryPanel({
+  games,
+  reportGameIds,
+  localCount = 0,
+  importing = false,
+  onImportLocal,
+  onOpenReport,
+}: HistoryPanelProps) {
   return (
     <section className={styles.panel} aria-labelledby="history-title">
       <header>
@@ -27,6 +37,22 @@ export function HistoryPanel({ games, reportGameIds, onOpenReport }: HistoryPane
           Historial
         </h2>
       </header>
+
+      {localCount > 0 && onImportLocal && (
+        <div className={styles.importRow}>
+          <span className={styles.hint}>
+            {localCount} {localCount === 1 ? "partida local" : "partidas locales"} sin cuenta
+          </span>
+          <button
+            type="button"
+            className={styles.download}
+            onClick={onImportLocal}
+            disabled={importing}
+          >
+            {importing ? "Importando…" : "Importar"}
+          </button>
+        </div>
+      )}
 
       {games.length === 0 ? (
         <p className={styles.hint}>Todavía no terminaste ninguna partida.</p>

@@ -11,6 +11,10 @@ export interface SavedGame {
   timeControlId: string;
   playerColor: "white" | "black";
   moveCount: number;
+  /** Usuario dueño en el servidor; `undefined` es una partida anónima local. */
+  ownerId?: string;
+  /** Marca de sincronización exitosa con el servidor. */
+  syncedAt?: string;
 }
 
 export interface CachedEval {
@@ -33,9 +37,14 @@ export interface SavedReport {
 
 export interface GameRepository {
   save(game: SavedGame): Promise<void>;
-  list(limit?: number): Promise<SavedGame[]>;
+  /** `ownerId` es el id del usuario o "local" para las anónimas. */
+  list(ownerId: string, limit?: number): Promise<SavedGame[]>;
+  listUnsynced(ownerId: string): Promise<SavedGame[]>;
+  markSynced(id: string, at: string): Promise<void>;
   get(id: string): Promise<SavedGame | null>;
 }
+
+export const LOCAL_OWNER = "local";
 
 export interface EvalCache {
   get(key: string): Promise<CachedEval | null>;
@@ -75,6 +84,9 @@ class ChessCoachDatabase extends Dexie {
       reports: "gameId, createdAt",
       secrets: "key",
     });
+    this.version(3).stores({
+      games: "id, finishedAt, result, ownerId, syncedAt",
+    });
   }
 }
 
@@ -87,8 +99,23 @@ export class DexieGameRepository implements GameRepository {
     await this.database.games.put(game);
   }
 
-  async list(limit = 10): Promise<SavedGame[]> {
-    return this.database.games.orderBy("finishedAt").reverse().limit(limit).toArray();
+  async list(ownerId: string, limit = 10): Promise<SavedGame[]> {
+    return this.database.games
+      .orderBy("finishedAt")
+      .reverse()
+      .filter((game) => (game.ownerId ?? LOCAL_OWNER) === ownerId)
+      .limit(limit)
+      .toArray();
+  }
+
+  async listUnsynced(ownerId: string): Promise<SavedGame[]> {
+    return this.database.games
+      .filter((game) => (game.ownerId ?? LOCAL_OWNER) === ownerId && !game.syncedAt)
+      .toArray();
+  }
+
+  async markSynced(id: string, at: string): Promise<void> {
+    await this.database.games.update(id, { syncedAt: at });
   }
 
   async get(id: string): Promise<SavedGame | null> {
@@ -103,10 +130,24 @@ export class MemoryGameRepository implements GameRepository {
     this.games.set(game.id, game);
   }
 
-  async list(limit = 10): Promise<SavedGame[]> {
+  async list(ownerId: string, limit = 10): Promise<SavedGame[]> {
     return [...this.games.values()]
+      .filter((game) => (game.ownerId ?? LOCAL_OWNER) === ownerId)
       .sort((left, right) => right.finishedAt.localeCompare(left.finishedAt))
       .slice(0, limit);
+  }
+
+  async listUnsynced(ownerId: string): Promise<SavedGame[]> {
+    return [...this.games.values()].filter(
+      (game) => (game.ownerId ?? LOCAL_OWNER) === ownerId && !game.syncedAt,
+    );
+  }
+
+  async markSynced(id: string, at: string): Promise<void> {
+    const game = this.games.get(id);
+    if (game) {
+      this.games.set(id, { ...game, syncedAt: at });
+    }
   }
 
   async get(id: string): Promise<SavedGame | null> {

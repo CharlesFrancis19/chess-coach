@@ -67,7 +67,7 @@ cp .env.example .env
 pnpm docker:up
 ```
 
-- Web: http://localhost:8080
+- Web: http://localhost:8080 (proxea `/api` a la API)
 - API: http://localhost:3001/api/health
 
 ## Deploy
@@ -90,7 +90,7 @@ Detalle en [`docs/deploy.md`](docs/deploy.md).
 
 ## Tests
 
-178 tests: 105 de `chess-core`, 32 de `engine`, 10 de `web` y 31 de `api`. Los tests de base de datos y auth corren solo si `DATABASE_URL` está definida (en CI siempre lo está).
+185 tests: 105 de `chess-core`, 32 de `engine`, 10 de `web` y 38 de `api`. Los tests de base de datos y auth corren solo si `DATABASE_URL` está definida (en CI siempre lo está).
 
 ## Licencia
 

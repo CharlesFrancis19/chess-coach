@@ -10,7 +10,9 @@ import { authRoutes } from "./modules/auth/routes.js";
 import { createAiGenerator, type CoachGenerator } from "./modules/coach/generate.js";
 import { coachRoutes } from "./modules/coach/routes.js";
 import { configRoutes } from "./modules/config/routes.js";
+import { gamesRoutes } from "./modules/games/routes.js";
 import { healthRoutes } from "./modules/health/routes.js";
+import { settingsRoutes } from "./modules/settings/routes.js";
 
 export interface BuildServerOptions {
   generate?: CoachGenerator;
@@ -68,6 +70,8 @@ export function buildServer(options: BuildServerOptions = {}): FastifyInstance {
 
   void app.register(healthRoutes, { env, ...(options.db ? { db: options.db } : {}) });
   void app.register(configRoutes, { env });
+  void app.register(settingsRoutes, { env, ...(options.db ? { db: options.db } : {}) });
+  void app.register(gamesRoutes, { env, ...(options.db ? { db: options.db } : {}) });
   void app.register(coachRoutes, { env, generate });
   void app.register(authRoutes, { env, ...(options.db ? { db: options.db } : {}) });
   void app.register(githubRoutes, {

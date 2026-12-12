@@ -62,6 +62,8 @@ module.exports = {
           "fixtures\\.ts$",
           "\\.d\\.ts$",
           "tsup\\.config\\.ts$",
+          "vitest\\.config\\.ts$",
+          "drizzle\\.config\\.ts$",
         ],
       },
       to: {},
