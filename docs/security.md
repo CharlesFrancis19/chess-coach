@@ -76,5 +76,6 @@ Guardar keys de terceros en IndexedDB deja el secreto en reposo y amplía la ven
 - Sin dominio verificado no hay recuperación de contraseña por email.
 - GitHub OAuth requiere crear la OAuth App y configurar las variables de entorno.
 - No hay cuotas por usuario; el rate limit es por IP.
-- La API guarda las partidas de usuarios con sesión; las anónimas viven solo en IndexedDB.
+- La API guarda las partidas de usuarios con sesión, incluidas las importadas; las anónimas viven solo en IndexedDB.
+- El chat del coach no se guarda: cada turno envía el reporte y los últimos mensajes, y el servidor los descarta.
 - La CSP de la web permite `unsafe-inline` en estilos porque el tablero usa atributos `style`; los scripts quedan restringidos a `self` y `wasm-unsafe-eval`.

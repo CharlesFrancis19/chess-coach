@@ -42,6 +42,15 @@ export const coachRequestSchema = z.object({
   report: reportSchema,
   plies: z.array(z.number().int().min(0)).min(1).max(5),
   question: z.string().max(500).optional(),
+  history: z
+    .array(
+      z.object({
+        role: z.enum(["user", "coach"]),
+        text: z.string().min(1).max(1000),
+      }),
+    )
+    .max(10)
+    .optional(),
   language: z.enum(["es", "en"]).default("es"),
 });
 

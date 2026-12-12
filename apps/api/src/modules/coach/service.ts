@@ -6,12 +6,15 @@ import {
   type GameReport,
 } from "@hearty22/chess-core";
 
+import type { CoachHistoryEntry } from "@hearty22/chess-core";
+
 import type { CoachGenerator } from "./generate.js";
 
 export interface CoachServiceInput {
   report: GameReport;
   plies: number[];
   question?: string;
+  history?: CoachHistoryEntry[];
   language: "es" | "en";
   provider: "deepseek" | "openai" | "anthropic" | "google";
   model: string;
@@ -36,6 +39,7 @@ export async function runCoach(input: CoachServiceInput): Promise<CoachServiceRe
     plies: input.plies,
     language: input.language,
     ...(input.question ? { question: input.question } : {}),
+    ...(input.history ? { history: input.history } : {}),
   });
 
   const base = {

@@ -9,6 +9,7 @@ interface HistoryPanelProps {
   importing?: boolean;
   onImportLocal?: () => void;
   onOpenReport: (gameId: string) => void;
+  onOpenGame: (gameId: string) => void;
 }
 
 function download(game: SavedGame): void {
@@ -28,6 +29,7 @@ export function HistoryPanel({
   importing = false,
   onImportLocal,
   onOpenReport,
+  onOpenGame,
 }: HistoryPanelProps) {
   return (
     <section className={styles.panel} aria-labelledby="history-title">
@@ -61,12 +63,22 @@ export function HistoryPanel({
           {games.map((game) => (
             <li key={game.id} className={styles.item}>
               <div className={styles.info}>
-                <span className={styles.result}>{formatResult(game.result)}</span>
+                <span className={styles.result}>
+                  {formatResult(game.result)}
+                  {game.levelId === "imported" && <span className={styles.badge}>Importada</span>}
+                </span>
                 <span className={styles.meta}>
                   {formatDate(game.finishedAt)} · {game.moveCount} jugadas · {game.timeControlId}
                 </span>
               </div>
               <div className={styles.actions}>
+                <button
+                  type="button"
+                  className={styles.download}
+                  onClick={() => onOpenGame(game.id)}
+                >
+                  Abrir
+                </button>
                 {reportGameIds.has(game.id) && (
                   <button
                     type="button"

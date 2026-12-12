@@ -71,6 +71,20 @@
   white-space: nowrap;
 }
 
+.importButton {
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  font-size: 0.7rem;
+  color: var(--accent);
+}
+
+.importButton:hover {
+  background: var(--accent);
+  color: var(--paper);
+}
+
 .accountButton {
   padding: 0.35rem 0.7rem;
   border: 1px solid var(--line);

@@ -1,24 +1,32 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { GameReport } from "@hearty22/chess-core";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import type { CitationCheck, CoachAnswer, GameReport } from "@hearty22/chess-core";
 
-import { askCoach, fetchCoachConfig, type CoachConfig, type CoachResponse } from "./coach-client";
-import { useAuth } from "../auth/auth-context";
+import { navigate } from "../../app/router";
+import {
+  askCoach,
+  fetchCoachConfig,
+  type CoachConfig,
+  type CoachHistoryEntry,
+  type CoachResponse,
+} from "./coach-client";
 import { useCoachKeys } from "./coach-key-context";
-import { secretRepository } from "../../shared/db";
-import { pullSettings, pushSettings } from "../../shared/games-api";
+import { useCoachSettings } from "./use-coach-settings";
 import styles from "./CoachPanel.module.css";
 
 interface CoachPanelProps {
   report: GameReport;
   onSelectPly: (ply: number) => void;
-  onNotice: (message: string | null) => void;
 }
 
-const SECRET_KEYS = {
-  provider: "coach.provider",
-  model: "coach.model",
-  reasoning: "coach.reasoning",
-} as const;
+interface ChatMessage {
+  id: string;
+  role: "user" | "coach";
+  text: string;
+  claims?: CoachAnswer["claims"];
+  drill?: CoachAnswer["drill"];
+  check?: CitationCheck;
+  meta?: { provider: string; model: string; reasoning: string; retried: boolean };
+}
 
 function candidatePlies(report: GameReport): number[] {
   return [...report.plies]
@@ -28,27 +36,58 @@ function candidatePlies(report: GameReport): number[] {
     .map((ply) => ply.ply);
 }
 
-export function CoachPanel({ report, onSelectPly, onNotice }: CoachPanelProps) {
-  const { user } = useAuth();
+function toHistory(messages: ChatMessage[]): CoachHistoryEntry[] {
+  return messages.slice(-8).map((message) => {
+    const text =
+      message.role === "coach" && message.claims
+        ? [message.text, ...message.claims.map((claim) => claim.text)].join(" ")
+        : message.text;
+    return { role: message.role, text: text.slice(0, 900) };
+  });
+}
+
+function coachMessage(response: CoachResponse): ChatMessage {
+  return {
+    id: crypto.randomUUID(),
+    role: "coach",
+    text: response.answer.summary,
+    claims: response.answer.claims,
+    ...(response.answer.drill ? { drill: response.answer.drill } : {}),
+    check: response.check,
+    meta: {
+      provider: response.provider,
+      model: response.model,
+      reasoning: response.reasoning,
+      retried: response.retried,
+    },
+  };
+}
+
+export function CoachPanel({ report, onSelectPly }: CoachPanelProps) {
+  const { provider, model, reasoning, setProvider, setModel, setReasoning } = useCoachSettings();
   const { getKey, setKey, clearKey } = useCoachKeys();
   const [config, setConfig] = useState<CoachConfig | null>(null);
   const [configError, setConfigError] = useState<string | null>(null);
-  const [provider, setProvider] = useState("deepseek");
-  const [model, setModel] = useState("deepseek-v4-flash");
-  const [reasoning, setReasoning] = useState("medium");
   const [question, setQuestion] = useState("");
-  const apiKey = getKey(provider);
   const [selected, setSelected] = useState<number[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<CoachResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
-  const hydrated = useRef(false);
+  const logRef = useRef<HTMLDivElement | null>(null);
+  const apiKey = getKey(provider);
 
   const candidates = useMemo(() => candidatePlies(report), [report]);
   const providerConfig = config?.providers.find((entry) => entry.id === provider);
   const models = providerConfig?.models ?? [];
   const recommended = models.find((entry) => entry.recommended) ?? models[0];
+  const effectivePlies =
+    selected.length > 0 ? selected : report.plies.slice(0, 3).map((ply) => ply.ply);
+  const canAsk =
+    config !== null &&
+    effectivePlies.length > 0 &&
+    !busy &&
+    (config.mode !== "byok" || apiKey.length >= 10);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -63,63 +102,18 @@ export function CoachPanel({ report, onSelectPly, onNotice }: CoachPanelProps) {
   }, []);
 
   useEffect(() => {
-    let active = true;
-    hydrated.current = false;
-
-    void (async () => {
-      const [storedProvider, storedModel, storedReasoning] = await Promise.all([
-        secretRepository.get(SECRET_KEYS.provider),
-        secretRepository.get(SECRET_KEYS.model),
-        secretRepository.get(SECRET_KEYS.reasoning),
-      ]);
-      if (!active) return;
-
-      if (storedProvider) setProvider(storedProvider);
-      if (storedModel) setModel(storedModel);
-      if (storedReasoning) setReasoning(storedReasoning);
-
-      if (user) {
-        const remote = await pullSettings().catch(() => null);
-        if (active && remote) {
-          setProvider(remote.provider);
-          setModel(remote.model);
-          setReasoning(remote.reasoning);
-        }
-      }
-
-      if (active) hydrated.current = true;
-    })();
-
-    return () => {
-      active = false;
-    };
-  }, [user]);
-
-  useEffect(() => {
-    if (!hydrated.current) {
-      return;
-    }
-
-    void secretRepository.set(SECRET_KEYS.provider, provider);
-    void secretRepository.set(SECRET_KEYS.model, model);
-    void secretRepository.set(SECRET_KEYS.reasoning, reasoning);
-
-    if (!user) {
-      return;
-    }
-
-    const timer = setTimeout(() => {
-      void pushSettings({ provider, model, reasoning }).catch(() => undefined);
-    }, 600);
-
-    return () => clearTimeout(timer);
-  }, [provider, model, reasoning, user]);
-
-  useEffect(() => {
     setSelected(candidates.slice(0, 3));
-    setResult(null);
+    setMessages([]);
     setError(null);
-  }, [candidates]);
+    setQuestion("");
+  }, [report, candidates]);
+
+  useEffect(() => {
+    const node = logRef.current;
+    if (node) {
+      node.scrollTop = node.scrollHeight;
+    }
+  }, [messages, busy]);
 
   useEffect(() => {
     return () => abort.current?.abort();
@@ -132,9 +126,7 @@ export function CoachPanel({ report, onSelectPly, onNotice }: CoachPanelProps) {
       definition?.models.find((entry) => entry.recommended) ?? definition?.models[0];
     if (nextModel) {
       setModel(nextModel.id);
-      void secretRepository.set(SECRET_KEYS.model, nextModel.id);
     }
-    void secretRepository.set(SECRET_KEYS.provider, next);
   }
 
   function togglePly(ply: number): void {
@@ -149,16 +141,25 @@ export function CoachPanel({ report, onSelectPly, onNotice }: CoachPanelProps) {
     });
   }
 
-  async function submit(): Promise<void> {
-    if (busy || selected.length === 0) {
+  async function send(text: string): Promise<void> {
+    const trimmed = text.trim();
+    if (!canAsk || trimmed.length === 0) {
       return;
     }
+
     const controller = new AbortController();
     abort.current = controller;
     setBusy(true);
     setError(null);
-    setResult(null);
-    onNotice(null);
+    setQuestion("");
+
+    const userMessage: ChatMessage = {
+      id: crypto.randomUUID(),
+      role: "user",
+      text: trimmed,
+    };
+    const history = toHistory(messages);
+    setMessages((current) => [...current, userMessage]);
 
     try {
       const response = await askCoach({
@@ -167,11 +168,12 @@ export function CoachPanel({ report, onSelectPly, onNotice }: CoachPanelProps) {
         model: model.trim(),
         reasoning,
         report,
-        plies: selected,
-        ...(question.trim() ? { question: question.trim() } : {}),
+        plies: effectivePlies,
+        question: trimmed,
+        history,
         signal: controller.signal,
       });
-      setResult(response);
+      setMessages((current) => [...current, coachMessage(response)]);
     } catch (cause) {
       if (!controller.signal.aborted) {
         setError(cause instanceof Error ? cause.message : "El coach no pudo responder");
@@ -180,6 +182,11 @@ export function CoachPanel({ report, onSelectPly, onNotice }: CoachPanelProps) {
       setBusy(false);
       abort.current = null;
     }
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    void send(question);
   }
 
   return (
@@ -191,20 +198,20 @@ export function CoachPanel({ report, onSelectPly, onNotice }: CoachPanelProps) {
             Preguntale al coach
           </h2>
         </div>
-        {busy ? (
-          <button type="button" className={styles.secondary} onClick={() => abort.current?.abort()}>
-            Cancelar
+        <div className={styles.headerActions}>
+          {busy && (
+            <button
+              type="button"
+              className={styles.secondary}
+              onClick={() => abort.current?.abort()}
+            >
+              Cancelar
+            </button>
+          )}
+          <button type="button" className={styles.linkButton} onClick={() => navigate("/settings")}>
+            Configuración
           </button>
-        ) : (
-          <button
-            type="button"
-            className={styles.primary}
-            onClick={() => void submit()}
-            disabled={selected.length === 0 || (config?.mode === "byok" && apiKey.length < 10)}
-          >
-            Consultar
-          </button>
-        )}
+        </div>
       </header>
 
       {configError && <p className={styles.error}>API del coach: {configError}</p>}
@@ -228,10 +235,7 @@ export function CoachPanel({ report, onSelectPly, onNotice }: CoachPanelProps) {
               <input
                 list="coach-models"
                 value={model}
-                onChange={(event) => {
-                  setModel(event.target.value);
-                  void secretRepository.set(SECRET_KEYS.model, event.target.value);
-                }}
+                onChange={(event) => setModel(event.target.value)}
               />
               <datalist id="coach-models">
                 {models.map((entry) => (
@@ -244,13 +248,7 @@ export function CoachPanel({ report, onSelectPly, onNotice }: CoachPanelProps) {
 
             <label className={styles.field}>
               <span>Razonamiento</span>
-              <select
-                value={reasoning}
-                onChange={(event) => {
-                  setReasoning(event.target.value);
-                  void secretRepository.set(SECRET_KEYS.reasoning, event.target.value);
-                }}
-              >
+              <select value={reasoning} onChange={(event) => setReasoning(event.target.value)}>
                 {(providerConfig?.reasoning ?? ["low", "medium", "high"]).map((level) => (
                   <option key={level} value={level}>
                     {level === "low" ? "Bajo" : level === "high" ? "Alto" : "Medio"}
@@ -294,11 +292,9 @@ export function CoachPanel({ report, onSelectPly, onNotice }: CoachPanelProps) {
             </p>
           )}
 
-          <div className={styles.mistakes}>
-            <span className={styles.label}>Errores a explicar (máximo 3)</span>
-            {candidates.length === 0 ? (
-              <p className={styles.hint}>No hay errores marcados en esta partida.</p>
-            ) : (
+          {candidates.length > 0 && (
+            <div className={styles.mistakes}>
+              <span className={styles.label}>Errores a explicar (máximo 3)</span>
               <div className={styles.chips}>
                 {candidates.map((ply) => {
                   const analysis = report.plies.find((entry) => entry.ply === ply);
@@ -316,61 +312,144 @@ export function CoachPanel({ report, onSelectPly, onNotice }: CoachPanelProps) {
                   );
                 })}
               </div>
-            )}
-          </div>
-
-          <label className={styles.field}>
-            <span>Pregunta (opcional)</span>
-            <textarea
-              value={question}
-              maxLength={config.limits.question}
-              rows={2}
-              placeholder="¿Por qué era mejor desarrollar el caballo?"
-              onChange={(event) => setQuestion(event.target.value)}
-            />
-          </label>
+            </div>
+          )}
         </>
       )}
 
+      <div className={styles.chat} ref={logRef} role="log" aria-live="polite">
+        {messages.length === 0 && !busy && (
+          <div className={styles.empty}>
+            <p className={styles.emptyTitle}>Pedile un resumen de la partida</p>
+            <p className={styles.hint}>
+              El coach solo puede hablar de las jugadas de este reporte. Cada respuesta cita la
+              jugada que la sostiene.
+            </p>
+            {report.plies.length === 0 ? (
+              <p className={styles.hint}>Esta partida no tiene jugadas para analizar.</p>
+            ) : (
+              <div className={styles.suggestions}>
+                <button
+                  type="button"
+                  className={styles.suggestion}
+                  onClick={() => void send("Resumí mis errores principales y dame un ejercicio.")}
+                  disabled={!canAsk}
+                >
+                  Resumir la partida
+                </button>
+                <button
+                  type="button"
+                  className={styles.suggestion}
+                  onClick={() => void send("¿Qué patrón ves en mis errores?")}
+                  disabled={!canAsk}
+                >
+                  ¿Qué patrón ves?
+                </button>
+                <button
+                  type="button"
+                  className={styles.suggestion}
+                  onClick={() => void send("¿Cuál fue el error más grave y por qué?")}
+                  disabled={!canAsk}
+                >
+                  ¿Cuál fue el peor error?
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {messages.map((message) => (
+          <article
+            key={message.id}
+            className={message.role === "user" ? styles.messageUser : styles.messageCoach}
+          >
+            <p className={styles.author}>{message.role === "user" ? "Vos" : "Coach"}</p>
+            <p className={styles.summary}>{message.text}</p>
+
+            {message.claims && message.claims.length > 0 && (
+              <ul className={styles.claims}>
+                {message.claims.map((claim) => (
+                  <li key={claim.id}>
+                    <span>{claim.text}</span>
+                    <span className={styles.citations}>
+                      {claim.plies.map((ply) => (
+                        <button
+                          key={ply}
+                          type="button"
+                          className={styles.citation}
+                          onClick={() => onSelectPly(ply)}
+                        >
+                          #{ply + 1}
+                        </button>
+                      ))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {message.drill && (
+              <p className={styles.drill}>
+                <strong>Ejercicio:</strong> {message.drill.theme} — {message.drill.why}
+              </p>
+            )}
+
+            {message.check && !message.check.ok && (
+              <p className={styles.warning}>
+                El coach citó jugadas que no están en el reporte. Revisalo con cuidado.
+              </p>
+            )}
+
+            {message.meta && (
+              <p className={styles.meta}>
+                {message.meta.provider} · {message.meta.model} · {message.meta.reasoning}
+                {message.meta.retried ? " · reintentado" : ""}
+              </p>
+            )}
+          </article>
+        ))}
+
+        {busy && (
+          <div className={styles.messageCoach}>
+            <p className={styles.author}>Coach</p>
+            <p className={styles.summary}>Pensando…</p>
+          </div>
+        )}
+      </div>
+
       {error && <p className={styles.error}>{error}</p>}
 
-      {result && (
-        <div className={styles.answer}>
-          <p className={styles.summary}>{result.answer.summary}</p>
-          <ul className={styles.claims}>
-            {result.answer.claims.map((claim) => (
-              <li key={claim.id}>
-                <span>{claim.text}</span>
-                <span className={styles.citations}>
-                  {claim.plies.map((ply) => (
-                    <button
-                      key={ply}
-                      type="button"
-                      className={styles.citation}
-                      onClick={() => onSelectPly(ply)}
-                    >
-                      #{ply + 1}
-                    </button>
-                  ))}
-                </span>
-              </li>
-            ))}
-          </ul>
-          {result.answer.drill && (
-            <p className={styles.drill}>
-              <strong>Ejercicio:</strong> {result.answer.drill.theme} — {result.answer.drill.why}
-            </p>
-          )}
-          {!result.check.ok && (
-            <p className={styles.warning}>
-              El coach citó jugadas que no están en el reporte. Revisalo con cuidado.
-            </p>
-          )}
-          <p className={styles.meta}>
-            {result.provider} · {result.model} · {result.reasoning}
-            {result.retried ? " · reintentado" : ""}
-          </p>
-        </div>
+      <form className={styles.composer} onSubmit={handleSubmit}>
+        <textarea
+          rows={2}
+          value={question}
+          maxLength={config?.limits.question ?? 500}
+          placeholder="Preguntá por una jugada, un patrón o pedí un ejercicio…"
+          onChange={(event) => setQuestion(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              void send(question);
+            }
+          }}
+        />
+        <button
+          type="submit"
+          className={styles.primary}
+          disabled={!canAsk || question.trim().length === 0}
+        >
+          Enviar
+        </button>
+      </form>
+
+      {config?.mode === "byok" && apiKey.length < 10 && (
+        <p className={styles.hint}>
+          Pegá tu API key arriba o configurala en{" "}
+          <button type="button" className={styles.inlineLink} onClick={() => navigate("/settings")}>
+            Configuración
+          </button>
+          . No se guarda en el servidor.
+        </p>
       )}
     </section>
   );

@@ -56,6 +56,7 @@ Proveedores: `deepseek`, `openai`, `anthropic`, `google`.
   report: GameReport,            // version 1, 1..200 plies
   plies: number[],               // 1..5 jugadas
   question?: string,             // máximo 500
+  history?: { role: "user" | "coach", text: string }[], // máximo 10; 1000 chars c/u
   language: "es" | "en"          // default "es"
 }
 ```
@@ -81,6 +82,8 @@ Proveedores: `deepseek`, `openai`, `anthropic`, `google`.
   reasoning: string
 }
 ```
+
+`history` es opcional y solo se usa para continuidad del chat; el servidor no lo guarda. La respuesta sigue siendo una sola llamada estructurada por turno.
 
 `answer` se genera con salida estructurada. Si `check.ok` es `false`, el cliente debe mostrar la advertencia y no confiar en las citas inválidas.
 

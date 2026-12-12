@@ -11,6 +11,8 @@ interface BoardPanelProps {
   interactive: boolean;
   clock: ClockState | null;
   playerColor: Color;
+  whiteName?: string;
+  blackName?: string;
   thinking: boolean;
   statusText: string;
   notice: string | null;
@@ -49,6 +51,8 @@ export function BoardPanel({
   interactive,
   clock,
   playerColor,
+  whiteName,
+  blackName,
   thinking,
   statusText,
   notice,
@@ -64,6 +68,8 @@ export function BoardPanel({
   const canMove = !thinking && game.status === "active";
 
   const activeSide = clock?.running ?? null;
+  const nameFor = (color: Color): string =>
+    (color === "white" ? whiteName : blackName) ?? (color === "white" ? "Blancas" : "Negras");
 
   return (
     <section className={styles.panel} aria-labelledby="board-title">
@@ -72,7 +78,7 @@ export function BoardPanel({
       </h2>
 
       <div className={styles.playerRow}>
-        <span className={styles.playerName}>{topColor === "white" ? "Blancas" : "Negras"}</span>
+        <span className={styles.playerName}>{nameFor(topColor)}</span>
         <Clock clock={clock} side={topColor} active={activeSide === topColor} />
       </div>
 
@@ -124,7 +130,7 @@ export function BoardPanel({
       </div>
 
       <div className={styles.playerRow}>
-        <span className={styles.playerName}>{bottomColor === "white" ? "Blancas" : "Negras"}</span>
+        <span className={styles.playerName}>{nameFor(bottomColor)}</span>
         <Clock clock={clock} side={bottomColor} active={activeSide === bottomColor} />
       </div>
 

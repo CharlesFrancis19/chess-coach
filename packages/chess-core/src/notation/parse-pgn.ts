@@ -42,7 +42,9 @@ export function parseGame(pgn: string, config: PhaseConfig = {}): ParsedGame {
   let index = 0;
 
   for (const node of game.moves.mainline()) {
-    if (position.isEnd()) {
+    // `isEnd()` también incluye material insuficiente; acá interesa cortar
+    // solo cuando no quedan jugadas legales (mate o ahogado).
+    if (position.isCheckmate() || position.isStalemate()) {
       break;
     }
     const move = parseSan(position, node.san);
