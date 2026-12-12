@@ -81,16 +81,31 @@ vercel deploy --prod --yes --local-config vercel.web.json
 
 Detalle en [`docs/deploy.md`](docs/deploy.md).
 
+## Interfaz
+
+La app se organiza en cuatro tabs:
+
+- **Analizar** (default): biblioteca, tablero, evaluación, lista de jugadas y coach.
+- **Jugar**: partida contra Stockfish; arranca solo con el botón y se pausa al cambiar de tab.
+- **Progreso**: precisión, ACPL, debilidades frecuentes y partidas recientes.
+- **Ajustes**: proveedor, modelo, razonamiento y key efímera.
+
+El rediseño sigue un mundo de **laboratorio de análisis**: papel cálido, grilla tenue, anotaciones en rojo y datos en mono. Ver [`docs/DESIGN.md`](docs/DESIGN.md).
+
 ## Documentación
 
+- [`docs/README.md`](docs/README.md) — índice.
+- [`docs/usage.md`](docs/usage.md) — guía de uso.
 - [`docs/api.md`](docs/api.md) — endpoints y contratos.
-- [`docs/schema.md`](docs/schema.md) — esquema de datos local.
+- [`docs/schema.md`](docs/schema.md) — esquema de datos local y Postgres.
 - [`docs/deploy.md`](docs/deploy.md) — Docker y Vercel.
 - [`docs/security.md`](docs/security.md) — manejo de claves y límites.
+- [`docs/DESIGN.md`](docs/DESIGN.md) — sistema visual.
+- [`docs/PRODUCT.md`](docs/PRODUCT.md) — producto y principios.
 
 ## Tests
 
-197 tests: 114 de `chess-core`, 32 de `engine`, 13 de `web` y 38 de `api`. Los tests de base de datos y auth corren solo si `DATABASE_URL` está definida (en CI siempre lo está).
+199 tests: 114 de `chess-core`, 32 de `engine`, 15 de `web` y 38 de `api`. Los tests de base de datos y auth corren solo si `DATABASE_URL` está definida (en CI siempre lo está).
 
 ## Licencia
 

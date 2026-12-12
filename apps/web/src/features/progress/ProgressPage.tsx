@@ -64,7 +64,7 @@ function average(values: number[]): number {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
-export function ProgressPage() {
+export function ProgressPage({ embedded = false }: { embedded?: boolean }) {
   const { user } = useAuth();
   const ownerId = user?.id ?? LOCAL_OWNER;
   const [games, setGames] = useState<SavedGame[]>([]);
@@ -145,15 +145,17 @@ export function ProgressPage() {
   const trend = useMemo(() => entries.slice(0, 10).reverse(), [entries]);
 
   return (
-    <main className={styles.page}>
+    <section className={embedded ? styles.embedded : styles.page}>
       <header className={styles.header}>
         <div>
           <p className={styles.kicker}>Tus partidas</p>
           <h1 className={styles.title}>Progreso</h1>
         </div>
-        <button type="button" className={styles.back} onClick={() => navigate("/")}>
-          Volver al tablero
-        </button>
+        {!embedded && (
+          <button type="button" className={styles.back} onClick={() => navigate("/")}>
+            Volver al tablero
+          </button>
+        )}
       </header>
 
       {loading ? (
@@ -267,6 +269,6 @@ export function ProgressPage() {
           </section>
         </>
       )}
-    </main>
+    </section>
   );
 }

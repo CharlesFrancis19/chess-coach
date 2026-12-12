@@ -30,6 +30,22 @@ export function formatEvaluation(cp: number | undefined, mate: number | undefine
   return `${pawns >= 0 ? "+" : ""}${pawns.toFixed(2)}`;
 }
 
+/** Evaluación en centipeones, con mate detectado por el valor alto del reporte. */
+export function formatEvalCp(cp: number | undefined): string {
+  if (cp === undefined) {
+    return "—";
+  }
+  if (Math.abs(cp) >= 9000) {
+    return cp > 0 ? "+M" : "-M";
+  }
+  return formatEvaluation(cp, undefined);
+}
+
+/** Pérdida en centipeones; los valores de mate se muestran como "mate". */
+export function formatLoss(cp: number): string {
+  return cp >= 9000 ? "mate" : `${cp} cp`;
+}
+
 export function formatResult(result: PgnResult): string {
   switch (result) {
     case "1-0":
