@@ -1,5 +1,6 @@
-import { parseGame } from "../src/game.js";
-import type { PlyAnalysis, PositionEval } from "../src/types.js";
+import { parseGame } from "../../src/notation/parse-pgn.js";
+import type { PositionEval } from "../../src/model/index.js";
+import type { GameReport, PlyAnalysis } from "../../src/report/types.js";
 
 /** PGN corto y terminado en mate. 7 plies. */
 export const SCHOLARS_MATE = `[Event "Test"]
@@ -70,5 +71,34 @@ export function analysis({
     classification: "good",
     bestLineSan: [],
     ...overrides,
+  };
+}
+
+/** Reporte de cuatro jugadas usado por los tests del coach. */
+export function sampleReport(): GameReport {
+  return {
+    version: 1,
+    engine: { name: "stockfish", version: "19.0.2", depth: 16 },
+    game: { headers: {}, result: "1-0", plies: 4 },
+    plies: [
+      analysis({ ply: 0, cpLoss: 5, classification: "good" }),
+      analysis({ ply: 1, cpLoss: 320, classification: "blunder" }),
+      analysis({ ply: 2, cpLoss: 60, classification: "mistake" }),
+      analysis({ ply: 3, cpLoss: 25, classification: "inaccuracy" }),
+    ],
+    metrics: {
+      white: { accuracy: 80, acpl: 20, moves: 2 },
+      black: { accuracy: 60, acpl: 50, moves: 2 },
+    },
+    weaknesses: [
+      {
+        id: "blunders-middlegame",
+        label: "Errores graves en el medio juego",
+        plies: [1],
+        count: 1,
+      },
+      { id: "mistakes-middlegame", label: "Errores en el medio juego", plies: [2], count: 1 },
+    ],
+    generatedAt: "2026-01-01T00:00:00.000Z",
   };
 }

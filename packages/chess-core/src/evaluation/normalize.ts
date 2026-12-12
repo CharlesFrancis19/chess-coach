@@ -1,4 +1,4 @@
-import type { Color, PositionEval } from "./types.js";
+import type { Color, PositionEval } from "../model/index.js";
 
 /**
  * Los mates se codifican como un valor de centipeones grande y decreciente

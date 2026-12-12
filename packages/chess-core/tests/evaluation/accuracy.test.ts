@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { accuracyFromWinLoss, round, winLoss } from "../src/accuracy.js";
+import { accuracyFromWinLoss, winLoss } from "../../src/evaluation/accuracy.js";
 
 describe("accuracyFromWinLoss", () => {
   it("da 100 sin pérdida", () => {
@@ -45,13 +45,5 @@ describe("winLoss", () => {
     const white = winLoss({ evalBeforeCpWhite: 300, evalAfterCpWhite: -100, mover: "white" });
     const black = winLoss({ evalBeforeCpWhite: -300, evalAfterCpWhite: 100, mover: "black" });
     expect(black).toBeCloseTo(white, 5);
-  });
-});
-
-describe("round", () => {
-  it("redondea a un decimal por defecto", () => {
-    expect(round(1.234)).toBe(1.2);
-    expect(round(1.256)).toBe(1.3);
-    expect(round(10, 0)).toBe(10);
   });
 });

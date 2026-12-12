@@ -1,8 +1,10 @@
 import { Chess } from "chessops/chess";
 import { describe, expect, it } from "vitest";
 
-import { PgnError, nonPawnMaterial, parseGame, phaseFor } from "../src/game.js";
-import { SCHOLARS_MATE } from "./helpers.js";
+import { PgnError } from "../../src/shared/errors.js";
+import { parseGame } from "../../src/notation/parse-pgn.js";
+import { nonPawnMaterial, phaseFor } from "../../src/notation/phase.js";
+import { SCHOLARS_MATE } from "../support/fixtures.js";
 
 describe("parseGame", () => {
   it("recorre la línea principal con color, número y FEN por jugada", () => {

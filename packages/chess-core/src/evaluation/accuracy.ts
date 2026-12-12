@@ -1,5 +1,5 @@
-import type { Color } from "./types.js";
-import { winPercentFor } from "./eval.js";
+import type { Color } from "../model/index.js";
+import { winPercentFor } from "./normalize.js";
 
 /**
  * Precisión a partir de la pérdida media de probabilidad de victoria.
@@ -25,9 +25,4 @@ export function winLoss(input: {
   const before = winPercentFor(input.evalBeforeCpWhite, input.mover);
   const after = winPercentFor(input.evalAfterCpWhite, input.mover);
   return Math.max(0, before - after);
-}
-
-export function round(value: number, decimals = 1): number {
-  const factor = 10 ** decimals;
-  return Math.round(value * factor) / factor;
 }

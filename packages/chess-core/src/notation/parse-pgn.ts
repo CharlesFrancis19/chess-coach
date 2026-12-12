@@ -4,49 +4,9 @@ import { makeFen } from "chessops/fen";
 import { makeUci } from "chessops/util";
 import type { Position } from "chessops/chess";
 
-import {
-  DEFAULT_ENDGAME_MATERIAL_LIMIT,
-  DEFAULT_OPENING_PLY_LIMIT,
-  type Color,
-  type GameMeta,
-  type Phase,
-  type Ply,
-} from "./types.js";
-
-export class PgnError extends Error {
-  override name = "PgnError";
-}
-
-const PIECE_POINTS: Record<string, number> = {
-  knight: 3,
-  bishop: 3,
-  rook: 5,
-  queen: 9,
-};
-
-/** Puntos de material no peatonal de ambos lados. El rey y los peones no cuentan. */
-export function nonPawnMaterial(position: Position): number {
-  let total = 0;
-  for (const [, piece] of position.board) {
-    total += PIECE_POINTS[piece.role] ?? 0;
-  }
-  return total;
-}
-
-export interface PhaseConfig {
-  openingPlyLimit?: number;
-  endgameMaterialLimit?: number;
-}
-
-export function phaseFor(ply: number, material: number, config: PhaseConfig = {}): Phase {
-  const openingLimit = config.openingPlyLimit ?? DEFAULT_OPENING_PLY_LIMIT;
-  const endgameLimit = config.endgameMaterialLimit ?? DEFAULT_ENDGAME_MATERIAL_LIMIT;
-
-  if (ply < openingLimit) {
-    return "opening";
-  }
-  return material <= endgameLimit ? "endgame" : "middlegame";
-}
+import type { Color, GameMeta, Ply } from "../model/chess.js";
+import { PgnError } from "../shared/errors.js";
+import { nonPawnMaterial, phaseFor, type PhaseConfig } from "./phase.js";
 
 export interface ParsedGame {
   meta: GameMeta;
@@ -77,6 +37,7 @@ export function parseGame(pgn: string, config: PhaseConfig = {}): ParsedGame {
   } catch (cause) {
     throw new PgnError(`Posición inicial inválida: ${(cause as Error).message}`);
   }
+
   const plies: Ply[] = [];
   let index = 0;
 

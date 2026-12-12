@@ -1,27 +1,5 @@
-import type { GameReport } from "./types.js";
-
-export interface CoachClaim {
-  id: string;
-  text: string;
-  /** Jugadas (0-based) del reporte que sostienen la afirmación. */
-  plies: number[];
-}
-
-export interface CoachAnswer {
-  summary: string;
-  claims: CoachClaim[];
-  drill?: { theme: string; why: string };
-}
-
-export interface CitationCheck {
-  ok: boolean;
-  /** Citas que no corresponden a ninguna jugada del reporte. */
-  invalidPlies: number[];
-  /** Afirmaciones sin ninguna jugada citada. */
-  claimsWithoutEvidence: string[];
-  /** Jugadas válidas del reporte, ordenadas. */
-  validPlies: number[];
-}
+import type { GameReport } from "../report/types.js";
+import type { CoachAnswer, CitationCheck } from "./types.js";
 
 /**
  * Verifica que cada afirmación del coach esté anclada a jugadas que existen

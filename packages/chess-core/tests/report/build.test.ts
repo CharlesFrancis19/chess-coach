@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { MissingEvalError, buildReport, computeWeaknesses } from "../src/report.js";
-import type { EngineInfo } from "../src/types.js";
-import { SCHOLARS_MATE, analysis, evalsFromWhiteCp } from "./helpers.js";
+import { buildReport } from "../../src/report/build.js";
+import type { EngineInfo } from "../../src/report/types.js";
+import { MissingEvalError } from "../../src/shared/errors.js";
+import { SCHOLARS_MATE, evalsFromWhiteCp } from "../support/fixtures.js";
 
 const ENGINE: EngineInfo = { name: "stockfish", version: "19.0.2", depth: 16 };
 const NOW = new Date("2026-01-01T00:00:00.000Z");
@@ -93,6 +94,15 @@ describe("buildReport", () => {
     );
   });
 
+  it("expone el código de error para discriminar sin acoplarse a la clase", () => {
+    expect.assertions(1);
+    try {
+      buildReport({ pgn: SCHOLARS_MATE, evals: {}, engine: ENGINE, now: NOW });
+    } catch (error) {
+      expect(error).toMatchObject({ code: "MISSING_EVAL" });
+    }
+  });
+
   it("agrega debilidades con las jugadas que las sostienen", () => {
     const report = buildReport({
       pgn: SCHOLARS_MATE,
@@ -104,34 +114,5 @@ describe("buildReport", () => {
     const blunders = report.weaknesses.find((tag) => tag.id === "blunders-opening");
     expect(blunders?.count).toBe(1);
     expect(blunders?.plies).toEqual([1]);
-  });
-});
-
-describe("computeWeaknesses", () => {
-  it("agrupa por severidad y fase, y ordena por cantidad", () => {
-    const tags = computeWeaknesses([
-      analysis({ ply: 0, phase: "middlegame", classification: "blunder" }),
-      analysis({ ply: 1, phase: "middlegame", classification: "blunder" }),
-      analysis({ ply: 2, phase: "endgame", classification: "mistake" }),
-      analysis({ ply: 3, phase: "opening", classification: "inaccuracy" }),
-    ]);
-
-    expect(tags[0]?.id).toBe("blunders-middlegame");
-    expect(tags[0]?.count).toBe(2);
-    expect(tags[0]?.plies).toEqual([0, 1]);
-    expect(tags.some((tag) => tag.id === "mistakes-endgame")).toBe(true);
-    expect(tags.some((tag) => tag.id === "inaccuracies-opening")).toBe(false);
-  });
-
-  it("detecta un mate no encontrado", () => {
-    const tags = computeWeaknesses([
-      analysis({ ply: 4, phase: "endgame", classification: "blunder", mateBefore: 2 }),
-    ]);
-
-    expect(tags.some((tag) => tag.id === "missed-mate")).toBe(true);
-  });
-
-  it("devuelve vacío sin errores", () => {
-    expect(computeWeaknesses([analysis({ ply: 0, classification: "good" })])).toEqual([]);
   });
 });

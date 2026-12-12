@@ -7,7 +7,7 @@ import {
   toWhiteCp,
   whiteWinPercent,
   winPercentFor,
-} from "../src/eval.js";
+} from "../../src/evaluation/normalize.js";
 
 describe("mateToCp", () => {
   it("da magnitudes mayores a los mates más cercanos", () => {

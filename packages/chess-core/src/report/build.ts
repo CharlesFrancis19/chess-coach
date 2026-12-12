@@ -1,24 +1,17 @@
-import { accuracyFromWinLoss, round, winLoss } from "./accuracy.js";
-import { classify, cpLoss } from "./cpl.js";
-import { toWhiteCp } from "./eval.js";
-import { parseGame } from "./game.js";
+import { classify, cpLoss } from "../evaluation/index.js";
+import { toWhiteCp } from "../evaluation/normalize.js";
 import {
   DEFAULT_THRESHOLDS,
-  type AccuracyMetrics,
   type Color,
-  type EngineInfo,
-  type GameMetrics,
-  type GameReport,
-  type Phase,
-  type PlyAnalysis,
   type PositionEval,
   type ReportConfig,
-  type WeaknessTag,
-} from "./types.js";
-
-export class MissingEvalError extends Error {
-  override name = "MissingEvalError";
-}
+} from "../model/index.js";
+import { parseGame } from "../notation/parse-pgn.js";
+import { MissingEvalError } from "../shared/errors.js";
+import { round } from "../shared/math.js";
+import { metricsFor } from "./metrics.js";
+import type { EngineInfo, GameMetrics, GameReport, PlyAnalysis } from "./types.js";
+import { computeWeaknesses } from "./weaknesses.js";
 
 export interface BuildReportInput {
   /** PGN de la partida. Se analiza la primera del texto. */
@@ -29,71 +22,6 @@ export interface BuildReportInput {
   config?: ReportConfig;
   /** Reloj inyectable para que el reporte sea reproducible en tests. */
   now?: Date;
-}
-
-const PHASE_LABEL: Record<Phase, string> = {
-  opening: "la apertura",
-  middlegame: "el medio juego",
-  endgame: "el final",
-};
-
-function metricsFor(plies: readonly PlyAnalysis[], color: Color): AccuracyMetrics {
-  const own = plies.filter((ply) => ply.color === color);
-  if (own.length === 0) {
-    return { accuracy: 100, acpl: 0, moves: 0 };
-  }
-
-  const totalLoss = own.reduce((total, ply) => total + ply.cpLoss, 0);
-  const totalWinLoss = own.reduce(
-    (total, ply) =>
-      total +
-      winLoss({
-        evalBeforeCpWhite: ply.evalBefore,
-        evalAfterCpWhite: ply.evalAfter,
-        mover: ply.color,
-      }),
-    0,
-  );
-
-  return {
-    accuracy: round(accuracyFromWinLoss(totalWinLoss / own.length)),
-    acpl: round(totalLoss / own.length),
-    moves: own.length,
-  };
-}
-
-/** Agrupa errores en etiquetas con la lista de jugadas que las sostienen. */
-export function computeWeaknesses(plies: readonly PlyAnalysis[]): WeaknessTag[] {
-  const tags = new Map<string, WeaknessTag>();
-
-  const add = (id: string, label: string, ply: number) => {
-    const current = tags.get(id);
-    if (current) {
-      current.plies.push(ply);
-      current.count += 1;
-      return;
-    }
-    tags.set(id, { id, label, plies: [ply], count: 1 });
-  };
-
-  for (const ply of plies) {
-    if (ply.classification === "blunder") {
-      add(`blunders-${ply.phase}`, `Errores graves en ${PHASE_LABEL[ply.phase]}`, ply.ply);
-    } else if (ply.classification === "mistake") {
-      add(`mistakes-${ply.phase}`, `Errores en ${PHASE_LABEL[ply.phase]}`, ply.ply);
-    }
-
-    if (ply.mateBefore !== undefined && ply.mateBefore > 0) {
-      add("missed-mate", "Mate disponible no encontrado", ply.ply);
-    }
-  }
-
-  return [...tags.values()].sort((left, right) => {
-    if (right.count !== left.count) {
-      return right.count - left.count;
-    }
-    return left.id.localeCompare(right.id);
-  });
 }
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { classify, cpLoss } from "../src/cpl.js";
+import { classify, cpLoss } from "../../src/evaluation/centipawn-loss.js";
 
 describe("cpLoss", () => {
   it("es 0 cuando blancas juegan la mejor", () => {

@@ -1,5 +1,9 @@
-import type { Classification, Color, ClassificationThresholds } from "./types.js";
-import { DEFAULT_THRESHOLDS } from "./types.js";
+import {
+  DEFAULT_THRESHOLDS,
+  type Classification,
+  type ClassificationThresholds,
+  type Color,
+} from "../model/index.js";
 
 /**
  * Pérdida en centipeones de una jugada a partir de dos evaluaciones
