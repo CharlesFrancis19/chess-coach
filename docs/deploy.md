@@ -42,8 +42,8 @@ vercel link --yes --project chess-coach-api
 vercel deploy --prod --yes --local-config vercel.api.json
 ```
 
-- `vercel.api.json`: build de `chess-core` + `chess-api`, `outputDirectory: public` y `maxDuration: 60` para `api/[...path].ts`.
-- El handler raíz `api/[...path].ts` monta Fastify.
+- `vercel.api.json`: build de `chess-core` + `chess-api`, `outputDirectory: public` y `maxDuration: 60` para `api/index.ts`.
+- El handler raíz `api/index.ts` monta Fastify. Vercel no matchea rutas anidadas con `[...path].ts` en funciones planas, así que un rewrite manda `/api/(.*)` a `/api/index` y un transform guarda el path original en `x-coach-path`; el handler reconstruye `req.url` antes de entregarlo a Fastify.
 - Variables: `DATABASE_URL`, `COACH_API_KEY`, `COACH_PROVIDER`, `COACH_MODEL`, `COACH_REASONING`, `WEB_ORIGIN`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_CALLBACK_URL`.
 - `DATABASE_URL` puede venir de Neon/Supabase por el Marketplace de Vercel. Con pooler, `prepare: false` ya está configurado.
 - Antes del primer deploy de auth, aplicar migraciones contra la base de producción: `DATABASE_URL=... pnpm --filter @hearty22/chess-api db:migrate`.
@@ -56,7 +56,7 @@ vercel link --yes --project chess-coach-web
 vercel deploy --prod --yes --local-config vercel.web.json
 ```
 
-- `vercel.web.json`: build relativo, `outputDirectory: apps/web/dist`, caché para `/engine/*`, headers de seguridad y rewrite de `/api/*` hacia la API. El rewrite hace que las cookies de sesión sean de primer dominio.
+- `vercel.web.json`: build relativo, `outputDirectory: apps/web/dist`, caché para `/engine/*`, headers de seguridad, rewrite de `/api/*` hacia la API y fallback SPA a `/index.html` (excluyendo `/api`). El rewrite hace que las cookies de sesión sean de primer dominio.
 - `GITHUB_CALLBACK_URL` debe apuntar a la web (`https://<web>/api/auth/github/callback`) para que el callback también pase por el proxy y setee cookies first-party.
 - Si cambia el dominio de la API, actualizar `VITE_API_URL` y redeployar.
 
@@ -64,6 +64,12 @@ vercel deploy --prod --yes --local-config vercel.web.json
 
 - Web: https://chess-coach-web-dun.vercel.app
 - API: https://chess-coach-api-six.vercel.app
+
+### Base de datos
+
+- Neon free vía Marketplace de Vercel, conectada al proyecto API (`DATABASE_URL` y `DATABASE_URL_UNPOOLED`).
+- Migraciones aplicadas una vez contra `DATABASE_URL_UNPOOLED`.
+- El runtime usa `DATABASE_URL` (pooler) con `prepare: false`.
 
 ## Assets del motor
 
