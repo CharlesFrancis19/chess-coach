@@ -8,11 +8,13 @@ Base local: `http://localhost:3001`. Producción: `https://chess-coach-api-six.v
 {
   "status": "ok",
   "service": "chess-coach-api",
-  "coach": { "mode": "byok" }
+  "coach": { "mode": "byok" },
+  "database": "ok"
 }
 ```
 
 `mode` es `env` si el servidor tiene `COACH_API_KEY`; si no, `byok`.
+`database` es `ok`, `error` o `not-configured` (sin `DATABASE_URL`).
 
 ## GET /api/config
 

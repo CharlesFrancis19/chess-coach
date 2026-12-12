@@ -2,14 +2,16 @@ import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyInstance } from "fastify";
 
-import { createAiGenerator, type CoachGenerator } from "./coach/generate.js";
-import { coachRoutes } from "./routes/coach.js";
-import { configRoutes } from "./routes/config.js";
-import { healthRoutes } from "./routes/health.js";
+import { createAiGenerator, type CoachGenerator } from "./modules/coach/generate.js";
+import { coachRoutes } from "./modules/coach/routes.js";
+import { configRoutes } from "./modules/config/routes.js";
+import { healthRoutes } from "./modules/health/routes.js";
+import type { Database } from "./db/client.js";
 
 export interface BuildServerOptions {
   generate?: CoachGenerator;
   env?: NodeJS.ProcessEnv;
+  db?: Database;
 }
 
 function parseOrigins(env: NodeJS.ProcessEnv): string[] | true {
@@ -45,7 +47,7 @@ export function buildServer(options: BuildServerOptions = {}): FastifyInstance {
     timeWindow: "1 minute",
   });
 
-  void app.register(healthRoutes, { env });
+  void app.register(healthRoutes, { env, ...(options.db ? { db: options.db } : {}) });
   void app.register(configRoutes, { env });
   void app.register(coachRoutes, { env, generate });
 

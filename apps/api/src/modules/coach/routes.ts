@@ -1,9 +1,9 @@
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 
-import { coachRequestSchema } from "../coach/schema.js";
-import { runCoach } from "../coach/service.js";
-import type { CoachGenerator } from "../coach/generate.js";
-import type { ProviderId, Reasoning } from "../providers/registry.js";
+import { coachRequestSchema } from "./schema.js";
+import { runCoach } from "./service.js";
+import type { CoachGenerator } from "./generate.js";
+import type { ProviderId, Reasoning } from "../../providers/registry.js";
 
 export interface CoachRoutesOptions {
   env: NodeJS.ProcessEnv;

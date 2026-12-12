@@ -15,7 +15,9 @@
     "eval": "tsx scripts/eval-coach.ts",
     "predev": "pnpm --filter @hearty22/chess-core build",
     "pretypecheck": "pnpm --filter @hearty22/chess-core build",
-    "pretest": "pnpm --filter @hearty22/chess-core build"
+    "pretest": "pnpm --filter @hearty22/chess-core build",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.119",
@@ -26,11 +28,14 @@
     "@fastify/rate-limit": "^11.3.0",
     "@hearty22/chess-core": "workspace:*",
     "ai": "^7.1.4",
+    "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.9",
+    "postgres": "^4.3.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "drizzle-kit": "^0.31.11",
     "tsup": "^9.0.0",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",

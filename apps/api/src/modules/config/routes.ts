@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 
-import { PROVIDERS, REASONING_LEVELS } from "../providers/registry.js";
+import { PROVIDERS, REASONING_LEVELS } from "../../providers/registry.js";
 
 export interface ConfigRoutesOptions {
   env: NodeJS.ProcessEnv;

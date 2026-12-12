@@ -2,8 +2,8 @@ import { generateText, Output } from "ai";
 
 import type { CoachAnswer } from "@hearty22/chess-core";
 
-import { createLanguageModel, providerOptionsFor } from "../providers/model.js";
-import type { ProviderId, Reasoning } from "../providers/registry.js";
+import { createLanguageModel, providerOptionsFor } from "../../providers/model.js";
+import type { ProviderId, Reasoning } from "../../providers/registry.js";
 import { coachAnswerSchema } from "./schema.js";
 
 export interface GenerateCoachInput {

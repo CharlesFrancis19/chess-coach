@@ -73,4 +73,23 @@ Claves usadas por el cliente:
 
 ## Postgres
 
-Todavía no hay base en el servidor. Cuando entre la auth, el esquema relacional se documentará en este mismo archivo con tablas, índices y políticas de retención.
+Base del servidor (Drizzle + postgres-js). Migraciones en `apps/api/drizzle/`.
+
+| Tabla            | Campos principales                                                                    | Índices                            |
+| ---------------- | ------------------------------------------------------------------------------------- | ---------------------------------- |
+| `users`          | id, email, password_hash, email_verified_at, timestamps                               | email único                        |
+| `oauth_accounts` | id, user_id, provider, provider_account_id                                            | (provider, account) único, user_id |
+| `sessions`       | id, user_id, token_hash, expires_at, last_used_at, user_agent, ip_hash                | token_hash único, user_id          |
+| `user_settings`  | user_id, provider, model, reasoning, updated_at                                       | pk user_id                         |
+| `games`          | id, user_id, pgn, result, level_id, time_control_id, player_color, move_count, fechas | (user_id, finished_at)             |
+| `reports`        | id, game_id, engine jsonb, report jsonb, created_at                                   | game_id único                      |
+
+- Borrado en cascada desde `users`.
+- `sessions.token_hash` guarda SHA-256 del token, nunca el token.
+- `reports.report` es el `GameReport` completo.
+- La API key no se guarda en Postgres.
+
+```bash
+pnpm --filter @hearty22/chess-api db:generate
+pnpm --filter @hearty22/chess-api db:migrate
+```
