@@ -216,6 +216,18 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(vite@8.4.2(esbuild@0.28.2))
 
+  packages/engine:
+    devDependencies:
+      tsup:
+        specifier: ^9.0.0
+        version: 9.0.0(postcss@8.5.34)(typescript@6.0.3)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(vite@8.4.2(esbuild@0.28.2))
+
 packages:
 
   '@badrap/result@0.3.1':

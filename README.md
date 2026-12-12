@@ -36,7 +36,7 @@ Navegador                                          Servidor
 
 ```
 packages/chess-core   Dominio determinístico en módulos: shared, model, notation, evaluation, report, coach.
-packages/engine       Wrapper del motor: interfaz Analyzer, UCI, presets. (Fase 2)
+packages/engine       Adaptador UCI para Stockfish: parser, niveles y Worker con cancelación.
 apps/web              React + Vite + Stockfish WASM. (Fase 2)
 apps/api              Fastify: coach multi-proveedor y proxy de Lichess. (Fase 4)
 ```
