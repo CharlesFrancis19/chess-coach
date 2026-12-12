@@ -90,7 +90,7 @@ Detalle en [`docs/deploy.md`](docs/deploy.md).
 
 ## Tests
 
-170 tests: 105 de `chess-core`, 32 de `engine`, 10 de `web` y 23 de `api`. Los tests de base de datos y auth corren solo si `DATABASE_URL` está definida (en CI siempre lo está).
+178 tests: 105 de `chess-core`, 32 de `engine`, 10 de `web` y 31 de `api`. Los tests de base de datos y auth corren solo si `DATABASE_URL` está definida (en CI siempre lo está).
 
 ## Licencia
 

@@ -149,6 +149,22 @@ Requiere sesión y CSRF.
 - `200` si cambia; revoca las demás sesiones.
 - `400` si la contraseña actual no es correcta o la nueva no cumple el mínimo.
 
+### GET /api/auth/github
+
+Inicia el flujo OAuth. Genera un `state`, lo guarda en la cookie httpOnly `cc_oauth_state` y redirige a GitHub con scope `user:email`. Sin `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` y `GITHUB_CALLBACK_URL` devuelve `503`.
+
+### GET /api/auth/github/callback
+
+Valida el `state`, intercambia el code, lee el email verificado y crea o vincula la cuenta:
+
+- Si existe `oauth_accounts(provider, provider_account_id)`, usa esa cuenta.
+- Si el email ya existe, vincula GitHub a la cuenta existente.
+- Si no existe, crea el usuario con `email_verified_at`.
+
+Setear las cookies de sesión y redirige a la web. En error redirige a `/login?error=state|github`.
+
+`GET /api/config` incluye `auth.github` para que la web sepa si mostrar el botón.
+
 ### Rate limits de auth
 
 | Ruta       | Máximo        |

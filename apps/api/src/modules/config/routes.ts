@@ -11,6 +11,13 @@ export const configRoutes: FastifyPluginAsync<ConfigRoutesOptions> = async (app,
     mode: options.env.COACH_API_KEY ? "env" : "byok",
     providers: PROVIDERS,
     reasoning: REASONING_LEVELS,
+    auth: {
+      github: Boolean(
+        options.env.GITHUB_CLIENT_ID &&
+        options.env.GITHUB_CLIENT_SECRET &&
+        options.env.GITHUB_CALLBACK_URL,
+      ),
+    },
     limits: {
       question: 500,
       plies: 5,

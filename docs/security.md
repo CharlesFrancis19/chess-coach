@@ -24,6 +24,15 @@ Guardar keys de terceros implica cifrarlas en reposo, administrar una master key
 - Máximo 20 sesiones por usuario; las más viejas se descartan.
 - Cambiar la contraseña revoca las demás sesiones.
 
+## GitHub OAuth
+
+- `state` aleatorio de 32 bytes en cookie httpOnly con path `/api/auth/github`, 10 minutos, un uso.
+- Scope mínimo `user:email`; solo se acepta un email verificado por GitHub.
+- Si el email ya existe, la cuenta se vincula (GitHub ya verificó la dirección).
+- `oauth_accounts` tiene índice único por `(provider, provider_account_id)`.
+- Mismo límite de 10 inicios/callbacks por minuto por IP.
+- El client secret nunca sale del servidor.
+
 ## Transporte
 
 - Todo el tráfico va por HTTPS.
@@ -55,6 +64,6 @@ Guardar keys de terceros implica cifrarlas en reposo, administrar una master key
 
 - Sin dominio verificado no hay verificación de email ni recuperación de contraseña. Si se pierde la contraseña y no hay GitHub vinculado, la cuenta no se recupera.
 - Las partidas y reportes todavía viven solo en IndexedDB; la sincronización por usuario llega en la próxima fase.
-- GitHub OAuth todavía no está habilitado.
+- GitHub OAuth requiere crear la OAuth App y configurar las variables de entorno.
 - No hay cuotas por usuario; el rate limit es por IP.
 - La API no guarda historial de partidas: si el navegador se limpia, se pierden partidas y reportes locales.

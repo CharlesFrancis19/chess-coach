@@ -4,6 +4,8 @@ import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyInstance } from "fastify";
 
 import type { Database } from "./db/client.js";
+import { githubRoutes } from "./modules/auth/github-routes.js";
+import type { GithubClient } from "./modules/auth/github.js";
 import { authRoutes } from "./modules/auth/routes.js";
 import { createAiGenerator, type CoachGenerator } from "./modules/coach/generate.js";
 import { coachRoutes } from "./modules/coach/routes.js";
@@ -14,6 +16,7 @@ export interface BuildServerOptions {
   generate?: CoachGenerator;
   env?: NodeJS.ProcessEnv;
   db?: Database;
+  github?: GithubClient;
   /** Por defecto se desactiva en tests para no compartir el contador entre casos. */
   rateLimit?: boolean;
 }
@@ -67,6 +70,11 @@ export function buildServer(options: BuildServerOptions = {}): FastifyInstance {
   void app.register(configRoutes, { env });
   void app.register(coachRoutes, { env, generate });
   void app.register(authRoutes, { env, ...(options.db ? { db: options.db } : {}) });
+  void app.register(githubRoutes, {
+    env,
+    ...(options.db ? { db: options.db } : {}),
+    ...(options.github ? { github: options.github } : {}),
+  });
 
   return app;
 }

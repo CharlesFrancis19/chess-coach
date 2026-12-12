@@ -44,7 +44,7 @@ vercel deploy --prod --yes --local-config vercel.api.json
 
 - `vercel.api.json`: build de `chess-core` + `chess-api`, `outputDirectory: public` y `maxDuration: 60` para `api/[...path].ts`.
 - El handler raíz `api/[...path].ts` monta Fastify.
-- Variables: `DATABASE_URL`, `COACH_API_KEY`, `COACH_PROVIDER`, `COACH_MODEL`, `COACH_REASONING`, `WEB_ORIGIN`.
+- Variables: `DATABASE_URL`, `COACH_API_KEY`, `COACH_PROVIDER`, `COACH_MODEL`, `COACH_REASONING`, `WEB_ORIGIN`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_CALLBACK_URL`.
 - Antes del primer deploy de auth, aplicar migraciones contra la base de producción: `DATABASE_URL=... pnpm --filter @hearty22/chess-api db:migrate`.
 - `WEB_ORIGIN` debe ser el dominio de la web; sin esa variable no se valida el origen de los métodos unsafe.
 
