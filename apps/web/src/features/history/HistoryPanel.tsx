@@ -4,6 +4,8 @@ import styles from "./HistoryPanel.module.css";
 
 interface HistoryPanelProps {
   games: readonly SavedGame[];
+  reportGameIds: ReadonlySet<string>;
+  onOpenReport: (gameId: string) => void;
 }
 
 function download(game: SavedGame): void {
@@ -16,7 +18,7 @@ function download(game: SavedGame): void {
   URL.revokeObjectURL(url);
 }
 
-export function HistoryPanel({ games }: HistoryPanelProps) {
+export function HistoryPanel({ games, reportGameIds, onOpenReport }: HistoryPanelProps) {
   return (
     <section className={styles.panel} aria-labelledby="history-title">
       <header>
@@ -38,9 +40,20 @@ export function HistoryPanel({ games }: HistoryPanelProps) {
                   {formatDate(game.finishedAt)} · {game.moveCount} jugadas · {game.timeControlId}
                 </span>
               </div>
-              <button type="button" className={styles.download} onClick={() => download(game)}>
-                PGN
-              </button>
+              <div className={styles.actions}>
+                {reportGameIds.has(game.id) && (
+                  <button
+                    type="button"
+                    className={styles.download}
+                    onClick={() => onOpenReport(game.id)}
+                  >
+                    Ver
+                  </button>
+                )}
+                <button type="button" className={styles.download} onClick={() => download(game)}>
+                  PGN
+                </button>
+              </div>
             </li>
           ))}
         </ul>

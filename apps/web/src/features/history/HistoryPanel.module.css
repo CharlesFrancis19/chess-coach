@@ -71,6 +71,12 @@
   text-overflow: ellipsis;
 }
 
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.35rem;
+}
+
 .download {
   flex-shrink: 0;
   padding: 0.3rem 0.7rem;

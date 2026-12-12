@@ -43,7 +43,10 @@ export interface WeaknessTag {
 export interface EngineInfo {
   name: string;
   version: string;
+  /** Profundidad de la pasada base. */
   depth: number;
+  /** Profundidad de la pasada profunda sobre las peores jugadas. */
+  deepDepth?: number;
 }
 
 /** Artefacto determinístico. Es la única fuente de verdad del coach. */
