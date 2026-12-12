@@ -89,6 +89,11 @@ pnpm docker:up
 
 Sin `COACH_API_KEY` en `.env`, la web pide la key en el panel (modo BYOK).
 
+## Producción
+
+- Web: https://chess-coach-web-dun.vercel.app
+- API: https://chess-coach-api-six.vercel.app/api/health
+
 ## Documentación
 
 - [`docs/00-objetivo.md`](docs/00-objetivo.md) — objetivo, problema y criterios de éxito.
