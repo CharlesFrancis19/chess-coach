@@ -1,0 +1,151 @@
+import { Chessboard, type PieceDropHandlerArgs } from "react-chessboard";
+import { remaining, type ClockState, type Color, type GameState } from "@hearty22/chess-core";
+
+import { formatClock } from "../../shared/format";
+import styles from "./BoardPanel.module.css";
+
+interface BoardPanelProps {
+  game: GameState;
+  clock: ClockState | null;
+  now: number;
+  playerColor: Color;
+  thinking: boolean;
+  statusText: string;
+  notice: string | null;
+  promotion: { from: string; to: string } | null;
+  onDrop: (args: PieceDropHandlerArgs) => boolean;
+  onPromote: (piece: "q" | "r" | "b" | "n") => void;
+  onCancelPromotion: () => void;
+  onResign: () => void;
+  onRetryEngine: () => void;
+}
+
+function remainingFor(clock: ClockState | null, side: Color, now: number): number | null {
+  if (!clock) {
+    return null;
+  }
+  return remaining(clock, side, now);
+}
+
+export function BoardPanel({
+  game,
+  clock,
+  now,
+  playerColor,
+  thinking,
+  statusText,
+  notice,
+  promotion,
+  onDrop,
+  onPromote,
+  onCancelPromotion,
+  onResign,
+  onRetryEngine,
+}: BoardPanelProps) {
+  const topColor: Color = playerColor === "white" ? "black" : "white";
+  const bottomColor: Color = playerColor;
+  const canMove = !thinking && game.status === "active";
+
+  const clockLabel = (side: Color) => {
+    if (!clock) {
+      return "Sin reloj";
+    }
+    const value = remainingFor(clock, side, now) ?? 0;
+    return formatClock(value);
+  };
+
+  const activeSide = clock?.running ?? null;
+
+  return (
+    <section className={styles.panel} aria-labelledby="board-title">
+      <h2 id="board-title" className={styles.srOnly}>
+        Tablero
+      </h2>
+
+      <div className={styles.playerRow}>
+        <span className={styles.playerName}>{topColor === "white" ? "Blancas" : "Negras"}</span>
+        <span className={activeSide === topColor ? styles.clockActive : styles.clock}>
+          {clockLabel(topColor)}
+        </span>
+      </div>
+
+      <div className={styles.boardWrap}>
+        <Chessboard
+          options={{
+            position: game.fen,
+            boardOrientation: playerColor,
+            allowDragging: canMove,
+            onPieceDrop: onDrop,
+            animationDurationInMs: 150,
+            boardStyle: { borderRadius: "10px", overflow: "hidden" },
+            darkSquareStyle: { backgroundColor: "var(--board-dark)" },
+            lightSquareStyle: { backgroundColor: "var(--board-light)" },
+            alphaNotationStyle: { color: "rgb(22 22 22 / 45%)", fontSize: "0.62rem" },
+            numericNotationStyle: { color: "rgb(22 22 22 / 45%)", fontSize: "0.62rem" },
+          }}
+        />
+
+        {promotion && (
+          <div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Elegir pieza">
+            <div className={styles.promotionCard}>
+              <p>Promocionar a</p>
+              <div className={styles.promotionButtons}>
+                {(
+                  [
+                    ["q", "♕"],
+                    ["r", "♖"],
+                    ["b", "♗"],
+                    ["n", "♘"],
+                  ] as const
+                ).map(([piece, symbol]) => (
+                  <button
+                    key={piece}
+                    type="button"
+                    onClick={() => onPromote(piece)}
+                    aria-label={`Promocionar a ${piece}`}
+                  >
+                    {symbol}
+                  </button>
+                ))}
+              </div>
+              <button type="button" className={styles.cancel} onClick={onCancelPromotion}>
+                Cancelar
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className={styles.playerRow}>
+        <span className={styles.playerName}>{bottomColor === "white" ? "Blancas" : "Negras"}</span>
+        <span className={activeSide === bottomColor ? styles.clockActive : styles.clock}>
+          {clockLabel(bottomColor)}
+        </span>
+      </div>
+
+      <div className={styles.statusRow}>
+        <p className={styles.status}>
+          {thinking && <span className={styles.dot} aria-hidden="true" />}
+          {statusText}
+        </p>
+        <button
+          type="button"
+          className={styles.resign}
+          onClick={onResign}
+          disabled={game.status !== "active"}
+        >
+          Rendirse
+        </button>
+      </div>
+
+      {notice && (
+        <p className={styles.notice} role="alert">
+          {notice}
+          <button type="button" className={styles.retry} onClick={onRetryEngine}>
+            Reintentar
+          </button>
+        </p>
+      )}
+    </section>
+  );
+}

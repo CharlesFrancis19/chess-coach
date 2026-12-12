@@ -7,4 +7,3 @@ coverage
 .vercel
 *.log
 .DS_Store
-public/engine

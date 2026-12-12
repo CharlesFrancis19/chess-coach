@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@hearty22/chess-core": ["packages/chess-core/src/index.ts"],
+      "@hearty22/chess-engine": ["packages/engine/src/index.ts"]
+    }
+  }
+}
