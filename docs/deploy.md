@@ -1,0 +1,96 @@
+# Deploy
+
+## Docker
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+| Servicio | Puerto | Imagen                                    |
+| -------- | ------ | ----------------------------------------- |
+| `web`    | 8080   | `nginx:1.27-alpine` con el build de Vite  |
+| `api`    | 3001   | `node:22-alpine` con `pnpm deploy --prod` |
+
+- La web sirve `/engine/*` con caché inmutable y MIME `application/wasm`.
+- La API espera un healthcheck en `/api/health` antes de levantar la web.
+- `WEB_ORIGIN` en `docker-compose.yml` habilita CORS para `http://localhost:8080`.
+
+### Variables
+
+`.env` en la raíz (ignorado por git):
+
+```bash
+COACH_PROVIDER=deepseek
+COACH_MODEL=deepseek-v4-flash
+COACH_REASONING=medium
+COACH_API_KEY=
+```
+
+Con `COACH_API_KEY` vacía, la web pide la key en el panel (BYOK).
+
+## Vercel
+
+El monorepo se despliega con dos proyectos desde la raíz. Cada uno usa su propia configuración local.
+
+### API
+
+```bash
+vercel link --yes --project chess-coach-api
+vercel deploy --prod --yes --local-config vercel.api.json
+```
+
+- `vercel.api.json`: build de `chess-core` + `chess-api`, `outputDirectory: public` y `maxDuration: 60` para `api/[...path].ts`.
+- El handler raíz `api/[...path].ts` monta Fastify.
+- Variables: `COACH_API_KEY`, `COACH_PROVIDER`, `COACH_MODEL`, `COACH_REASONING`, `WEB_ORIGIN`.
+
+### Web
+
+```bash
+vercel link --yes --project chess-coach-web
+vercel deploy --prod --yes --local-config vercel.web.json
+```
+
+- `vercel.web.json`: build con `VITE_API_URL` fija al dominio de la API, `outputDirectory: apps/web/dist` y caché para `/engine/*`.
+- Si cambia el dominio de la API, actualizar `VITE_API_URL` y redeployar.
+
+### URLs actuales
+
+- Web: https://chess-coach-web-dun.vercel.app
+- API: https://chess-coach-api-six.vercel.app
+
+## Assets del motor
+
+Los binarios viven en `apps/web/public/engine/`:
+
+- `stockfish-19-lite-single.js`
+- `stockfish-19-lite-single.wasm` (1.8 MB)
+- `LICENSE.stockfish`
+- `SOURCE.txt`
+
+El CI verifica que existan y no estén vacíos (`verify:assets`). No se sirven con COOP/COEP porque se usa el build single-threaded.
+
+## Verificación post-deploy
+
+```bash
+curl https://<api>/api/health
+curl https://<api>/api/config
+curl -I https://<web>/engine/stockfish-19-lite-single.wasm
+```
+
+La web debe mostrar “MOTOR LISTO” y 64 casillas.
+
+## CI
+
+`.github/workflows/ci.yml` ejecuta:
+
+```
+pnpm install --frozen-lockfile
+pnpm format:check
+pnpm typecheck
+pnpm lint
+pnpm arch:check
+pnpm --filter @hearty22/chess-web verify:assets
+pnpm test
+pnpm build
+```
