@@ -100,6 +100,64 @@ Proveedores: `deepseek`, `openai`, `anthropic`, `google`.
 - Un reintento automático solo si la primera respuesta tiene citas inválidas.
 - `maxDuration` en Vercel: 60 segundos.
 
+## Auth
+
+Sesiones con cookie `cc_session` (httpOnly, SameSite=Lax) y token CSRF en cookie `cc_csrf` (legible por JavaScript). Los métodos unsafe requieren el header `x-csrf-token` con el valor de esa cookie.
+
+### POST /api/auth/register
+
+```json
+{ "email": "ana@example.com", "password": "mínimo 10 caracteres" }
+```
+
+- `201` con `{ user }` y cookies de sesión.
+- `409` si no se pudo crear la cuenta (email existente o duplicado).
+- `400` si el email o la contraseña no cumplen el formato.
+
+### POST /api/auth/login
+
+Mismo body que el registro.
+
+- `200` con `{ user }` y cookies de sesión.
+- `401` genérico si el email no existe, la contraseña es incorrecta o la cuenta está bloqueada.
+- Después de 5 fallos, la cuenta se bloquea 15 minutos.
+
+### GET /api/auth/session
+
+```json
+{ "user": { "id": "uuid", "email": "ana@example.com", "createdAt": "ISO" }, "csrfToken": "..." }
+```
+
+Sin sesión devuelve `{ "user": null }`.
+
+### POST /api/auth/logout
+
+Requiere CSRF. Revoca la sesión actual y borra las cookies. `204`.
+
+### POST /api/auth/logout-all
+
+Requiere sesión y CSRF. Revoca todas las sesiones del usuario. `204`.
+
+### POST /api/auth/password
+
+Requiere sesión y CSRF.
+
+```json
+{ "currentPassword": "...", "newPassword": "..." }
+```
+
+- `200` si cambia; revoca las demás sesiones.
+- `400` si la contraseña actual no es correcta o la nueva no cumple el mínimo.
+
+### Rate limits de auth
+
+| Ruta       | Máximo        |
+| ---------- | ------------- |
+| `register` | 5/min por IP  |
+| `login`    | 10/min por IP |
+| `password` | 5/min por IP  |
+| `session`  | 60/min por IP |
+
 ## CORS
 
-Si `WEB_ORIGIN` está definido, solo esos orígenes pueden llamar a la API. Sin `WEB_ORIGIN`, la API permite cualquier origen para el demo público. No usa cookies ni credenciales.
+Si `WEB_ORIGIN` está definido, solo esos orígenes pueden llamar a la API y se validan en los métodos unsafe. Sin `WEB_ORIGIN`, la API permite cualquier origen (demo). Las cookies de sesión requieren primer dominio: en producción se usa el proxy `/api` de la web.

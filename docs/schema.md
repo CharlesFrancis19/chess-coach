@@ -86,6 +86,8 @@ Base del servidor (Drizzle + postgres-js). Migraciones en `apps/api/drizzle/`.
 
 - Borrado en cascada desde `users`.
 - `sessions.token_hash` guarda SHA-256 del token, nunca el token.
+- `users.locked_until` implementa el bloqueo temporal tras 5 fallos de login.
+- No existe `email_tokens`: sin dominio verificado no hay verificación ni reset por email.
 - `reports.report` es el `GameReport` completo.
 - La API key no se guarda en Postgres.
 

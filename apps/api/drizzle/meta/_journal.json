@@ -8,6 +8,13 @@
       "when": 1797047173338,
       "tag": "0000_lively_demogoblin",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797047792983,
+      "tag": "0001_supreme_giant_girl",
+      "breakpoints": true
     }
   ]
 }

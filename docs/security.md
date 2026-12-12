@@ -12,12 +12,24 @@
 
 Guardar keys de terceros implica cifrarlas en reposo, administrar una master key, rotarla y asumir el impacto de una brecha. Con la key en el navegador, una brecha en la base no expone secretos de usuarios. La contrapartida es que el usuario debe volver a pegarla si borra el navegador.
 
+## Cuentas y sesiones
+
+- Contraseñas con argon2id (19 MiB, 2 pasadas, 1 hilo). Mínimo 10 caracteres.
+- Token de sesión de 32 bytes; en Postgres se guarda solo su SHA-256.
+- Cookie `cc_session` httpOnly, SameSite=Lax, Secure cuando la request es HTTPS, 30 días.
+- Cookie `cc_csrf` legible por JavaScript; los POST requieren `x-csrf-token`.
+- `WEB_ORIGIN` restringe los métodos unsafe a los orígenes permitidos.
+- 5 fallos de login bloquean la cuenta 15 minutos.
+- Rate limits: 5/min registro, 10/min login, 5/min cambio de contraseña.
+- Máximo 20 sesiones por usuario; las más viejas se descartan.
+- Cambiar la contraseña revoca las demás sesiones.
+
 ## Transporte
 
 - Todo el tráfico va por HTTPS.
-- La API no usa cookies ni credenciales: el único dato sensible es el header de la key.
-- CORS: si `WEB_ORIGIN` está definido, solo esos orígenes pueden llamar. Sin esa variable, el demo público permite cualquier origen, pero no hay cookies que robar.
-- Rate limit global: 30 requests por minuto por IP.
+- La API usa cookies de sesión y CORS con credenciales. En producción la web expone `/api/*` como proxy para que la cookie sea de primer dominio.
+- CORS: si `WEB_ORIGIN` está definido, solo esos orígenes pueden llamar y se validan en métodos unsafe.
+- Rate limit global: 30 requests por minuto por IP; auth tiene límites más estrictos por ruta.
 - Body máximo: 512 KB.
 
 ## Proveedores
@@ -41,9 +53,8 @@ Guardar keys de terceros implica cifrarlas en reposo, administrar una master key
 
 ## Limitaciones actuales
 
-- No hay cuentas ni autenticación. Las partidas y reportes son locales.
+- Sin dominio verificado no hay verificación de email ni recuperación de contraseña. Si se pierde la contraseña y no hay GitHub vinculado, la cuenta no se recupera.
+- Las partidas y reportes todavía viven solo en IndexedDB; la sincronización por usuario llega en la próxima fase.
+- GitHub OAuth todavía no está habilitado.
 - No hay cuotas por usuario; el rate limit es por IP.
-- Sin dominio verificado no hay verificación de email ni recuperación de contraseña.
-- La API no guarda historial: si el navegador se limpia, se pierden partidas y reportes.
-
-Estas limitaciones se resuelven en la fase de auth con Postgres, sesiones y OAuth de GitHub.
+- La API no guarda historial de partidas: si el navegador se limpia, se pierden partidas y reportes locales.
