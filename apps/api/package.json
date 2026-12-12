@@ -12,7 +12,10 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "eval": "tsx scripts/eval-coach.ts"
+    "eval": "tsx scripts/eval-coach.ts",
+    "predev": "pnpm --filter @hearty22/chess-core build",
+    "pretypecheck": "pnpm --filter @hearty22/chess-core build",
+    "pretest": "pnpm --filter @hearty22/chess-core build"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.119",
