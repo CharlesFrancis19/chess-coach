@@ -23,6 +23,7 @@ import { useFlagWatcher } from "../entities/clock/useFlagWatcher";
 import { useEngine } from "../entities/engine/useEngine";
 import { AnalysisPanel } from "../features/analysis/AnalysisPanel";
 import { HistoryPanel } from "../features/history/HistoryPanel";
+import { CoachPanel } from "../features/coach/CoachPanel";
 import { ReportPanel } from "../features/report/ReportPanel";
 import { BoardPanel } from "../features/play/BoardPanel";
 import { SettingsPanel } from "../features/settings/SettingsPanel";
@@ -458,11 +459,18 @@ export function App() {
           )}
 
           {report && (
-            <ReportPanel
-              report={report}
-              selectedPly={reviewPly}
-              onSelectPly={(ply) => setReviewPly(ply)}
-            />
+            <>
+              <ReportPanel
+                report={report}
+                selectedPly={reviewPly}
+                onSelectPly={(ply) => setReviewPly(ply)}
+              />
+              <CoachPanel
+                report={report}
+                onSelectPly={(ply) => setReviewPly(ply)}
+                onNotice={setNotice}
+              />
+            </>
           )}
         </div>
 

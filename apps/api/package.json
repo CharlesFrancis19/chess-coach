@@ -1,0 +1,36 @@
+{
+  "name": "@hearty22/chess-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "API del coach de Chess Coach: proveedores, prompts y validación de citas.",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsup",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "eval": "tsx scripts/eval-coach.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.119",
+    "@ai-sdk/deepseek": "^3.0.97",
+    "@ai-sdk/google": "^4.0.138",
+    "@ai-sdk/openai": "^4.0.133",
+    "@fastify/cors": "^11.4.3",
+    "@fastify/rate-limit": "^11.3.0",
+    "@hearty22/chess-core": "workspace:*",
+    "ai": "^7.1.4",
+    "fastify": "^5.12.9",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsup": "^9.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
