@@ -1,8 +1,7 @@
-import type { GameMeta } from "../model/chess.js";
-import { parseGame } from "../notation/parse-pgn.js";
-import { PgnError } from "../shared/errors.js";
-import { createGame, playSan } from "./state.js";
-import type { GameState, PgnResult } from "./types.js";
+import { createGame, playSan, type GameState, type PgnResult } from "../game/index.js";
+import type { GameMeta } from "../model/index.js";
+import { PgnError } from "../shared/index.js";
+import { parseGame } from "./parse-pgn.js";
 
 export interface ImportedGame {
   game: GameState;

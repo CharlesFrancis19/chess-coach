@@ -56,27 +56,7 @@ export async function insertGame(
   userId: string,
   input: GameInput,
 ): Promise<{ game: GameRecord } | { conflict: true }> {
-  const [existing] = await db
-    .select({ userId: games.userId })
-    .from(games)
-    .where(eq(games.id, input.id))
-    .limit(1);
-
-  if (existing) {
-    if (existing.userId !== userId) {
-      return { conflict: true };
-    }
-
-    const [owned] = await db
-      .select()
-      .from(games)
-      .where(and(eq(games.id, input.id), eq(games.userId, userId)))
-      .limit(1);
-
-    return owned ? { game: toRecord(owned) } : { conflict: true };
-  }
-
-  const [row] = await db
+  const [inserted] = await db
     .insert(games)
     .values({
       id: input.id,
@@ -90,13 +70,20 @@ export async function insertGame(
       createdAt: new Date(input.createdAt),
       finishedAt: new Date(input.finishedAt),
     })
+    .onConflictDoNothing({ target: games.id })
     .returning();
 
-  if (!row) {
-    throw new Error("No se pudo guardar la partida");
+  if (inserted) {
+    return { game: toRecord(inserted) };
   }
 
-  return { game: toRecord(row) };
+  // Otro request insertó el mismo id: si es del mismo usuario, es idempotente.
+  const [existing] = await db.select().from(games).where(eq(games.id, input.id)).limit(1);
+  if (!existing || existing.userId !== userId) {
+    return { conflict: true };
+  }
+
+  return { game: toRecord(existing) };
 }
 
 export async function listGames(
@@ -139,15 +126,34 @@ export async function findGame(
   return row ? toRecord(row) : null;
 }
 
+/**
+ * Guarda o reemplaza el reporte solo si la partida pertenece al usuario.
+ * La verificación de dueño y el upsert viven en la misma transacción.
+ */
 export async function saveReport(
   db: Database,
+  userId: string,
   gameId: string,
   report: unknown,
   engine: unknown,
-): Promise<void> {
-  await db.insert(reports).values({ gameId, report, engine }).onConflictDoUpdate({
-    target: reports.gameId,
-    set: { report, engine },
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [owned] = await tx
+      .select({ id: games.id })
+      .from(games)
+      .where(and(eq(games.id, gameId), eq(games.userId, userId)))
+      .limit(1);
+
+    if (!owned) {
+      return false;
+    }
+
+    await tx
+      .insert(reports)
+      .values({ gameId, report, engine })
+      .onConflictDoUpdate({ target: reports.gameId, set: { report, engine } });
+
+    return true;
   });
 }
 

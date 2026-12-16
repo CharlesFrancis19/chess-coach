@@ -34,6 +34,12 @@ export interface ReportConfig {
   endgameMaterialLimit?: number;
 }
 
+/**
+ * Los mates se codifican como un valor de centipeones grande y decreciente
+ * con la distancia, para que sigan siendo comparables entre posiciones.
+ */
+export const MATE_CP = 10000;
+
 export const DEFAULT_THRESHOLDS: ClassificationThresholds = {
   inaccuracy: 20,
   mistake: 50,

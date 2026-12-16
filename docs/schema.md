@@ -1,6 +1,11 @@
 # Esquema de datos
 
-La persistencia actual es local, en IndexedDB, base `chess-coach`, gestionada con Dexie.
+Hay dos persistencias complementarias:
+
+- **Navegador:** IndexedDB, base `chess-coach`, gestionada con Dexie. Funciona sin cuenta y es la copia local de partidas, reportes, caché de evaluaciones y preferencias.
+- **Servidor:** Postgres (Drizzle + postgres-js), solo para usuarios con sesión. Ver la sección [Postgres](#postgres).
+
+Los reportes que viajan por la API se validan completos contra `gameReportSchema` (v1) del paquete `@hearty22/chess-contracts` antes de guardarse; ya no se acepta JSON arbitrario.
 
 ## Versión 1
 
@@ -66,6 +71,8 @@ Se agregan tres tablas. La migración de Dexie es automática.
 | `key`   | string | primary key |
 | `value` | string |             |
 
+La tabla conserva el nombre histórico pero ya no guarda secretos: solo preferencias no sensibles del coach.
+
 Claves usadas por el cliente:
 
 - `coach.provider`
@@ -99,8 +106,10 @@ Base del servidor (Drizzle + postgres-js). Migraciones en `apps/api/drizzle/`.
 | `reports`        | id, game_id, engine jsonb, report jsonb, created_at                                   | game_id único                      |
 
 - Borrado en cascada desde `users`.
-- `sessions.token_hash` guarda SHA-256 del token, nunca el token.
+- `sessions.token_hash` guarda SHA-256 del token, nunca el token. Las sesiones vencidas se limpian al crear una sesión nueva y se conservan como máximo 20 por usuario, todo en la misma transacción.
 - `users.locked_until` implementa el bloqueo temporal tras 5 fallos de login.
+- `games.id` se valida como UUID en la API (`gameIdSchema`); un id inválido en la URL responde `404` antes de llegar a Postgres.
+- `reports` se escribe solo si la partida pertenece al usuario autenticado; la verificación y el upsert comparten transacción.
 - No existe `email_tokens`: sin dominio verificado no hay verificación ni reset por email.
 - `oauth_accounts` guarda la vinculación con GitHub; `email_verified_at` se completa al crear la cuenta por OAuth.
 - `reports.report` es el `GameReport` completo.

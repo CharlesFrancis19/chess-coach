@@ -1,3 +1,6 @@
+import { apiErrorSchema } from "@hearty22/chess-contracts";
+import type { z } from "zod";
+
 export const API_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
 
 export function apiUrl(path: string): string {
@@ -39,4 +42,62 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
     ...init,
     headers,
   });
+}
+
+/** Error de API con status HTTP, mensaje y issues de validación opcionales. */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly issues: string[] | undefined;
+
+  constructor(status: number, message: string, issues?: string[]) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.issues = issues;
+  }
+}
+
+async function readPayload(response: Response): Promise<unknown> {
+  return response.json().catch(() => null);
+}
+
+function errorFromPayload(status: number, payload: unknown, fallback: string): ApiError {
+  const parsed = apiErrorSchema.safeParse(payload);
+  if (!parsed.success) {
+    return new ApiError(status, fallback);
+  }
+  const issues = parsed.data.issues;
+  return new ApiError(status, issues?.[0] ?? parsed.data.error, issues);
+}
+
+/** Valida la respuesta contra el contrato Zod y tira ApiError si no cumple. */
+export async function parseResponse<T extends z.ZodType>(
+  response: Response,
+  schema: T,
+  fallback: string,
+): Promise<z.infer<T>> {
+  const payload = await readPayload(response);
+
+  if (!response.ok) {
+    throw errorFromPayload(response.status, payload, fallback);
+  }
+
+  const parsed = schema.safeParse(payload);
+  if (!parsed.success) {
+    throw new ApiError(
+      response.status,
+      "Respuesta inválida del servidor",
+      parsed.error.issues.map((issue) => issue.message),
+    );
+  }
+  return parsed.data;
+}
+
+/** Para endpoints sin cuerpo de respuesta (204): tira ApiError si no fue 2xx. */
+export async function expectOk(response: Response, fallback: string): Promise<void> {
+  if (response.ok) {
+    return;
+  }
+  const payload = await readPayload(response);
+  throw errorFromPayload(response.status, payload, fallback);
 }

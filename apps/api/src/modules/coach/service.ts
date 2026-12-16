@@ -1,3 +1,4 @@
+import type { CoachHistoryEntry, ProviderId, Reasoning } from "@hearty22/chess-contracts";
 import {
   buildCoachPrompt,
   validateCitations,
@@ -5,8 +6,6 @@ import {
   type CoachAnswer,
   type GameReport,
 } from "@hearty22/chess-core";
-
-import type { CoachHistoryEntry } from "@hearty22/chess-core";
 
 import type { CoachGenerator } from "./generate.js";
 
@@ -16,9 +15,9 @@ export interface CoachServiceInput {
   question?: string;
   history?: CoachHistoryEntry[];
   language: "es" | "en";
-  provider: "deepseek" | "openai" | "anthropic" | "google";
+  provider: ProviderId;
   model: string;
-  reasoning: "low" | "medium" | "high";
+  reasoning: Reasoning;
   apiKey: string;
   generate: CoachGenerator;
 }

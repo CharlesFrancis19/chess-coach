@@ -82,7 +82,38 @@ suite("games y settings", () => {
       version: 1,
       engine: { name: "stockfish-19-lite", version: "19.0.2", depth: 12 },
       game: { headers: {}, result: "*", plies: 2 },
-      plies: [{ ply: 0, san: "e4" }],
+      plies: [
+        {
+          ply: 0,
+          moveNumber: 1,
+          color: "white",
+          san: "e4",
+          uci: "e2e4",
+          fenBefore: "start",
+          fenAfter: "after-e4",
+          phase: "opening",
+          evalBefore: 0,
+          evalAfter: 10,
+          cpLoss: 0,
+          classification: "good",
+          bestLineSan: [],
+        },
+        {
+          ply: 1,
+          moveNumber: 1,
+          color: "black",
+          san: "e5",
+          uci: "e7e5",
+          fenBefore: "after-e4",
+          fenAfter: "after-e5",
+          phase: "opening",
+          evalBefore: 10,
+          evalAfter: 10,
+          cpLoss: 0,
+          classification: "good",
+          bestLineSan: [],
+        },
+      ],
       metrics: {
         white: { accuracy: 80, acpl: 20, moves: 1 },
         black: { accuracy: 80, acpl: 20, moves: 1 },
@@ -259,5 +290,71 @@ suite("games y settings", () => {
       headers: { cookie: beto.cookie },
     });
     expect(betoDefaults.json().settings.provider).toBe("deepseek");
+  });
+
+  it("rechaza un reporte malformado sin guardarlo", async () => {
+    const ana = await account("report-invalid@example.com");
+    const id = crypto.randomUUID();
+    const headers = { cookie: ana.cookie, origin: ORIGIN, "x-csrf-token": ana.csrf };
+
+    await app.inject({ method: "POST", url: "/api/games", headers, payload: gameBody(id) });
+    const invalid = await app.inject({
+      method: "PUT",
+      url: `/api/games/${id}/report`,
+      headers,
+      payload: { version: 1, engine: { name: "x", version: "1", depth: 12 }, plies: [] },
+    });
+    expect(invalid.statusCode).toBe(400);
+
+    const listed = await app.inject({
+      method: "GET",
+      url: "/api/games",
+      headers: { cookie: ana.cookie },
+    });
+    expect(listed.json().games[0].hasReport).toBe(false);
+  });
+
+  it("responde 404 y no 500 con ids inválidos", async () => {
+    const ana = await account("badid@example.com");
+    const headers = { cookie: ana.cookie, origin: ORIGIN, "x-csrf-token": ana.csrf };
+
+    const get = await app.inject({
+      method: "GET",
+      url: "/api/games/no-es-uuid",
+      headers: { cookie: ana.cookie },
+    });
+    expect(get.statusCode).toBe(404);
+
+    const put = await app.inject({
+      method: "PUT",
+      url: "/api/games/no-es-uuid/report",
+      headers,
+      payload: report(),
+    });
+    expect(put.statusCode).toBe(404);
+  });
+
+  it("inserta de forma concurrente el mismo id sin 500", async () => {
+    const ana = await account("race@example.com");
+    const id = crypto.randomUUID();
+    const headers = { cookie: ana.cookie, origin: ORIGIN, "x-csrf-token": ana.csrf };
+
+    const responses = await Promise.all([
+      app.inject({ method: "POST", url: "/api/games", headers, payload: gameBody(id) }),
+      app.inject({ method: "POST", url: "/api/games", headers, payload: gameBody(id) }),
+    ]);
+
+    expect(responses.map((response) => response.statusCode).sort()).toEqual([201, 201]);
+  });
+
+  it("rechaza settings con proveedor fuera del contrato", async () => {
+    const ana = await account("badsettings@example.com");
+    const response = await app.inject({
+      method: "PUT",
+      url: "/api/settings",
+      headers: { cookie: ana.cookie, origin: ORIGIN, "x-csrf-token": ana.csrf },
+      payload: { provider: "otro", model: "x", reasoning: "medium" },
+    });
+    expect(response.statusCode).toBe(400);
   });
 });

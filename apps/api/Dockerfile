@@ -9,6 +9,7 @@ COPY apps ./apps
 
 RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @hearty22/chess-core build
+RUN pnpm --filter @hearty22/chess-contracts build
 RUN pnpm --filter @hearty22/chess-api build
 RUN pnpm --filter @hearty22/chess-api deploy --prod /out
 

@@ -1,6 +1,6 @@
-import { buildServer } from "./server.js";
 import { loadConfig } from "./config.js";
 import { createDatabase } from "./db/client.js";
+import { buildServer } from "./server.js";
 
 try {
   process.loadEnvFile();
@@ -9,9 +9,9 @@ try {
 }
 
 const config = loadConfig();
-const database = config.DATABASE_URL ? createDatabase(config.DATABASE_URL) : null;
-const app = buildServer({ ...(database ? { db: database.db } : {}) });
-const port = config.PORT ?? 3001;
+const database = config.databaseUrl ? createDatabase(config.databaseUrl) : null;
+const app = buildServer({ config, ...(database ? { db: database.db } : {}) });
+const port = config.port ?? 3001;
 
 async function shutdown(signal: string): Promise<void> {
   app.log.info({ signal }, "shutting down");

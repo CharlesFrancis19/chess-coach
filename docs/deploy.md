@@ -14,9 +14,11 @@ docker compose up --build
 
 - La web sirve `/engine/*` con caché inmutable y MIME `application/wasm`.
 - La API espera un healthcheck en `/api/health` antes de levantar la web.
-- `WEB_ORIGIN` en `docker-compose.yml` habilita CORS para `http://localhost:8080`.
+- `WEB_ORIGIN` en `docker-compose.yml` habilita CORS para `http://localhost:8080` y `http://localhost:5173`.
 - La API espera a `db` y aplica migraciones al arrancar (`node dist/db/migrate.js`).
 - `DATABASE_URL` usa el host `db` dentro de la red de Compose.
+- La imagen de la API compila `chess-core`, `contracts` y la API antes de `pnpm deploy --prod`.
+- `NODE_ENV=production` en la imagen: `TRUST_PROXY` queda activo por defecto para el proxy de nginx; si la API se expone directo, definir `TRUST_PROXY=false`.
 
 ### Variables
 
@@ -42,12 +44,12 @@ vercel link --yes --project chess-coach-api
 vercel deploy --prod --yes --local-config vercel.api.json
 ```
 
-- `vercel.api.json`: build de `chess-core` + `chess-api`, `outputDirectory: public` y `maxDuration: 60` para `api/index.ts`.
-- El handler raíz `api/index.ts` monta Fastify. Vercel no matchea rutas anidadas con `[...path].ts` en funciones planas, así que un rewrite manda `/api/(.*)` a `/api/index` y un transform guarda el path original en `x-coach-path`; el handler reconstruye `req.url` antes de entregarlo a Fastify.
-- Variables: `DATABASE_URL`, `COACH_API_KEY`, `COACH_PROVIDER`, `COACH_MODEL`, `COACH_REASONING`, `WEB_ORIGIN`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_CALLBACK_URL`.
+- `vercel.api.json`: build de `chess-core` + `contracts` + `chess-api`, `outputDirectory: public` y `maxDuration: 60` para `api/index.ts`.
+- El handler raíz `api/index.ts` delega en `apps/api/src/vercel.ts`, que monta Fastify. Vercel no matchea rutas anidadas con `[...path].ts` en funciones planas, así que un rewrite manda `/api/(.*)` a `/api/index` y un transform guarda el path original en `x-coach-path`; el handler reconstruye `req.url` antes de entregarlo a Fastify. El handler anidado viejo y `apps/api/vercel.json` ya no existen.
+- Variables: `DATABASE_URL`, `COACH_API_KEY`, `COACH_PROVIDER`, `COACH_MODEL`, `COACH_REASONING`, `WEB_ORIGIN`, `TRUST_PROXY` (opcional), `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_CALLBACK_URL`.
 - `DATABASE_URL` puede venir de Neon/Supabase por el Marketplace de Vercel. Con pooler, `prepare: false` ya está configurado.
-- Antes del primer deploy de auth, aplicar migraciones contra la base de producción: `DATABASE_URL=... pnpm --filter @hearty22/chess-api db:migrate`.
-- `WEB_ORIGIN` debe ser el dominio de la web; sin esa variable no se valida el origen de los métodos unsafe.
+- Antes del primer deploy con cambios de esquema, aplicar migraciones contra la base de producción: `DATABASE_URL=... pnpm --filter @hearty22/chess-api db:migrate`.
+- `WEB_ORIGIN` debe ser el dominio de la web y es obligatoria en producción: la API falla al arrancar si falta. Con `NODE_ENV=production`, `TRUST_PROXY` queda activo por defecto para confiar en el proxy de Vercel; se puede acotar a IPs/CIDR o desactivar con `false`.
 
 ### Web
 
@@ -103,10 +105,11 @@ curl https://<web>/api/health
 
 ## CI
 
-`.github/workflows/ci.yml` ejecuta:
+`.github/workflows/ci.yml` ejecuta contra un Postgres de servicio:
 
 ```
 pnpm install --frozen-lockfile
+pnpm --filter @hearty22/chess-api db:migrate
 pnpm format:check
 pnpm typecheck
 pnpm lint
@@ -115,3 +118,5 @@ pnpm --filter @hearty22/chess-web verify:assets
 pnpm test
 pnpm build
 ```
+
+`typecheck`, `test` y `build` de la API construyen antes `chess-core` y `contracts` (scripts `pre*`), y `pnpm test` corre también los tests de contratos, web y engine.

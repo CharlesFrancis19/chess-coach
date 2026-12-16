@@ -27,7 +27,6 @@ jobs:
           --health-retries 5
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/chesscoach
-      JWT_SECRET: ci-secret
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v6

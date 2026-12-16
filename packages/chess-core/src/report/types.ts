@@ -1,5 +1,4 @@
-import type { GameMeta, Ply } from "../model/chess.js";
-import type { Classification } from "../model/evaluation.js";
+import type { Classification, GameMeta, Ply } from "../model/index.js";
 
 /** Una jugada con su evaluación y clasificación. */
 export interface PlyAnalysis extends Ply {

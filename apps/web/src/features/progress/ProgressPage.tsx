@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { WeaknessTag } from "@hearty22/chess-core";
 
-import { navigate } from "../../app/router";
+import { navigate } from "../../shared/router";
 import { useAuth } from "../auth/auth-context";
 import {
   gameRepository,

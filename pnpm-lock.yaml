@@ -223,6 +223,9 @@ importers:
       '@fastify/rate-limit':
         specifier: ^11.3.0
         version: 11.3.0
+      '@hearty22/chess-contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@hearty22/chess-core':
         specifier: workspace:*
         version: link:../../packages/chess-core
@@ -266,6 +269,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@hearty22/chess-contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@hearty22/chess-core':
         specifier: workspace:*
         version: link:../../packages/chess-core
@@ -284,6 +290,9 @@ importers:
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: ^26.6.12
@@ -313,6 +322,25 @@ importers:
         specifier: ^0.15.2
         version: 0.15.2
     devDependencies:
+      tsup:
+        specifier: ^9.0.0
+        version: 9.0.0(postcss@8.5.34)(tsx@4.23.15)(typescript@6.0.3)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.15))
+
+  packages/contracts:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@hearty22/chess-core':
+        specifier: workspace:*
+        version: link:../chess-core
       tsup:
         specifier: ^9.0.0
         version: 9.0.0(postcss@8.5.34)(tsx@4.23.15)(typescript@6.0.3)

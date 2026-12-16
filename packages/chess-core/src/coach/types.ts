@@ -1,5 +1,5 @@
-import type { Color, Phase } from "../model/chess.js";
-import type { GameReport } from "../report/types.js";
+import type { Color, Phase } from "../model/index.js";
+import type { GameReport } from "../report/index.js";
 
 export interface CoachClaim {
   id: string;

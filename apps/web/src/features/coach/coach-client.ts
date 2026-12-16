@@ -1,47 +1,19 @@
-import type { CitationCheck, CoachAnswer, GameReport } from "@hearty22/chess-core";
+import {
+  coachConfigSchema,
+  coachResponseSchema,
+  type CoachConfig,
+  type CoachHistoryEntry,
+  type CoachResponse,
+} from "@hearty22/chess-contracts";
+import type { GameReport } from "@hearty22/chess-core";
 
-import { apiFetch } from "../../shared/api";
+import { apiFetch, parseResponse } from "../../shared/api";
 
-export interface CoachModel {
-  id: string;
-  label: string;
-  recommended?: boolean;
-}
-
-export interface CoachProvider {
-  id: string;
-  label: string;
-  hint: string;
-  models: CoachModel[];
-  reasoning: string[];
-}
-
-export interface CoachConfig {
-  mode: "env" | "byok";
-  providers: CoachProvider[];
-  limits: { question: number; plies: number; reportPlies: number };
-}
-
-export interface CoachHistoryEntry {
-  role: "user" | "coach";
-  text: string;
-}
-
-export interface CoachResponse {
-  answer: CoachAnswer;
-  check: CitationCheck;
-  retried: boolean;
-  provider: string;
-  model: string;
-  reasoning: string;
-}
+export type { CoachConfig, CoachHistoryEntry, CoachResponse };
 
 export async function fetchCoachConfig(signal?: AbortSignal): Promise<CoachConfig> {
-  const response = await apiFetch("/api/config", { signal });
-  if (!response.ok) {
-    throw new Error("No se pudo leer la configuración del coach");
-  }
-  return (await response.json()) as CoachConfig;
+  const response = await apiFetch("/api/config", signal ? { signal } : {});
+  return parseResponse(response, coachConfigSchema, "No se pudo leer la configuración del coach");
 }
 
 export async function askCoach(input: {
@@ -74,10 +46,5 @@ export async function askCoach(input: {
     ...(input.signal ? { signal: input.signal } : {}),
   });
 
-  if (!response.ok) {
-    const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(payload?.error ?? `El coach respondió ${response.status}`);
-  }
-
-  return (await response.json()) as CoachResponse;
+  return parseResponse(response, coachResponseSchema, "El coach no pudo responder");
 }

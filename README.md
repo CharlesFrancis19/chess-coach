@@ -24,8 +24,8 @@ pnpm install
 | `pnpm preview`     | Sirve el build de la web         |
 | `pnpm typecheck`   | TypeScript en todos los paquetes |
 | `pnpm lint`        | ESLint                           |
-| `pnpm test`        | Vitest                           |
-| `pnpm arch:check`  | Fronteras de dependencias        |
+| `pnpm test`        | Vitest en todos los paquetes     |
+| `pnpm arch:check`  | Fronteras y capas verificadas    |
 | `pnpm check`       | Pipeline completo                |
 | `pnpm docker:up`   | Web + API con Docker             |
 | `pnpm docker:down` | Baja los contenedores            |
@@ -33,11 +33,14 @@ pnpm install
 ## Estructura
 
 ```
-packages/chess-core   Dominio determinístico: PGN, CPL, reporte, citas, reloj.
-packages/engine       Adaptador UCI para Stockfish: parser, niveles, Worker.
-apps/web              React + Vite + Stockfish WASM + IndexedDB.
-apps/api              Fastify: coach multi-proveedor.
+packages/chess-core     Dominio determinístico: PGN, CPL, reporte, citas, reloj.
+packages/contracts      Contratos Zod compartidos entre web y API.
+packages/engine         Adaptador UCI para Stockfish: parser, niveles, Worker.
+apps/web                React + Vite + Stockfish WASM + IndexedDB.
+apps/api                Fastify: coach multi-proveedor, cuentas, partidas y settings.
 ```
+
+La arquitectura, el grafo de módulos, las capas de la API/web y las reglas que verifica `pnpm arch:check` están en [`docs/architecture.md`](docs/architecture.md). Las decisiones están en [`docs/decisions.md`](docs/decisions.md).
 
 ## Variables de entorno
 
@@ -49,14 +52,19 @@ apps/api              Fastify: coach multi-proveedor.
 
 ### API
 
-| Variable          | Default             | Uso                              |
-| ----------------- | ------------------- | -------------------------------- |
-| `PORT`            | `3001`              | Puerto                           |
-| `WEB_ORIGIN`      | cualquier origen    | Orígenes CORS separados por coma |
-| `COACH_PROVIDER`  | `deepseek`          | Proveedor en modo `env`          |
-| `COACH_MODEL`     | `deepseek-v4-flash` | Modelo en modo `env`             |
-| `COACH_REASONING` | `medium`            | `low`, `medium` o `high`         |
-| `COACH_API_KEY`   | vacío               | Si existe, la API usa modo `env` |
+| Variable               | Default             | Uso                                                               |
+| ---------------------- | ------------------- | ----------------------------------------------------------------- |
+| `PORT`                 | `3001`              | Puerto                                                            |
+| `DATABASE_URL`         | vacío               | Postgres para cuentas, partidas, reportes y settings              |
+| `WEB_ORIGIN`           | —                   | Orígenes permitidos separados por coma. Obligatoria en producción |
+| `TRUST_PROXY`          | `true` en prod      | `true`, `false` o IPs/CIDR en los que confiar `X-Forwarded-*`     |
+| `COACH_PROVIDER`       | `deepseek`          | Proveedor en modo `env`                                           |
+| `COACH_MODEL`          | `deepseek-v4-flash` | Modelo en modo `env`                                              |
+| `COACH_REASONING`      | `medium`            | `low`, `medium` o `high`                                          |
+| `COACH_API_KEY`        | vacío               | Si existe, la API usa modo `env`                                  |
+| `GITHUB_CLIENT_ID`     | vacío               | GitHub OAuth (las tres variables juntas)                          |
+| `GITHUB_CLIENT_SECRET` | vacío               | GitHub OAuth                                                      |
+| `GITHUB_CALLBACK_URL`  | vacío               | Callback de la OAuth App (apunta a la web)                        |
 
 Sin `COACH_API_KEY`, la web pide la key al usuario y la mantiene solo en memoria durante la sesión. No se persiste en IndexedDB, localStorage ni sessionStorage.
 
@@ -95,6 +103,8 @@ El rediseño sigue un mundo de **laboratorio de análisis**: papel cálido, gril
 ## Documentación
 
 - [`docs/README.md`](docs/README.md) — índice.
+- [`docs/architecture.md`](docs/architecture.md) — arquitectura, módulos, contratos y límites verificados.
+- [`docs/decisions.md`](docs/decisions.md) — registro de decisiones (ADRs).
 - [`docs/usage.md`](docs/usage.md) — guía de uso.
 - [`docs/api.md`](docs/api.md) — endpoints y contratos.
 - [`docs/schema.md`](docs/schema.md) — esquema de datos local y Postgres.
@@ -105,7 +115,7 @@ El rediseño sigue un mundo de **laboratorio de análisis**: papel cálido, gril
 
 ## Tests
 
-199 tests: 114 de `chess-core`, 32 de `engine`, 15 de `web` y 38 de `api`. Los tests de base de datos y auth corren solo si `DATABASE_URL` está definida (en CI siempre lo está).
+232 tests: 114 de `chess-core`, 13 de `contracts`, 32 de `engine`, 28 de `web` y 45 de `api`. Los tests de base de datos y auth corren solo si `DATABASE_URL` está definida (en CI siempre lo está). Además `pnpm arch:check` valida las fronteras entre paquetes, módulos y capas.
 
 ## Licencia
 

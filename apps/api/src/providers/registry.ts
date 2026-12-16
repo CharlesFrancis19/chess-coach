@@ -1,22 +1,13 @@
-export const PROVIDER_IDS = ["deepseek", "openai", "anthropic", "google"] as const;
-export type ProviderId = (typeof PROVIDER_IDS)[number];
+import {
+  PROVIDER_IDS,
+  REASONING_LEVELS,
+  type ProviderDefinition,
+  type ProviderId,
+  type Reasoning,
+} from "@hearty22/chess-contracts";
 
-export const REASONING_LEVELS = ["low", "medium", "high"] as const;
-export type Reasoning = (typeof REASONING_LEVELS)[number];
-
-export interface ProviderModel {
-  id: string;
-  label: string;
-  recommended?: boolean;
-}
-
-export interface ProviderDefinition {
-  id: ProviderId;
-  label: string;
-  hint: string;
-  models: ProviderModel[];
-  reasoning: readonly Reasoning[];
-}
+export { PROVIDER_IDS, REASONING_LEVELS };
+export type { ProviderId, Reasoning };
 
 /**
  * Sugerencias de modelos. La UI permite editar el identificador porque los
@@ -32,7 +23,7 @@ export const PROVIDERS: readonly ProviderDefinition[] = [
       { id: "deepseek-reasoner", label: "Reasoner" },
       { id: "deepseek-chat", label: "Chat (legacy)" },
     ],
-    reasoning: REASONING_LEVELS,
+    reasoning: [...REASONING_LEVELS],
   },
   {
     id: "openai",
@@ -42,7 +33,7 @@ export const PROVIDERS: readonly ProviderDefinition[] = [
       { id: "gpt-5.1", label: "GPT-5.1", recommended: true },
       { id: "gpt-4.1", label: "GPT-4.1" },
     ],
-    reasoning: REASONING_LEVELS,
+    reasoning: [...REASONING_LEVELS],
   },
   {
     id: "anthropic",
@@ -52,7 +43,7 @@ export const PROVIDERS: readonly ProviderDefinition[] = [
       { id: "claude-sonnet-4-5", label: "Claude Sonnet 4.5", recommended: true },
       { id: "claude-opus-4-1", label: "Claude Opus 4.1" },
     ],
-    reasoning: REASONING_LEVELS,
+    reasoning: [...REASONING_LEVELS],
   },
   {
     id: "google",
@@ -62,7 +53,7 @@ export const PROVIDERS: readonly ProviderDefinition[] = [
       { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash", recommended: true },
       { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro" },
     ],
-    reasoning: REASONING_LEVELS,
+    reasoning: [...REASONING_LEVELS],
   },
 ];
 
