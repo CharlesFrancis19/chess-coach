@@ -1,0 +1,76 @@
+name: Bug report
+description: Something is broken or produces a wrong result.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Do not paste API keys, `.env` contents or other secrets.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Web app
+        - API
+        - chess-core
+        - Engine / Stockfish
+        - Contracts
+        - Docs
+        - Docker / deploy
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or deployment
+      description: Commit SHA, branch, or "live demo" if you saw it on the deployed app.
+      placeholder: "live demo / main@d0d01db"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Import this PGN: ...
+        2. Click Analyze
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include console errors or API responses if relevant. Redact keys.
+    validations:
+      required: true
+  - type: textarea
+    id: pgn
+    attributes:
+      label: Minimal PGN (for chess logic bugs)
+      render: text
+    validations:
+      required: false
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser and OS for the web app, Node version for the API or packages.
+      placeholder: "Firefox 133 on Ubuntu 24.04 / Node 22.14.0"
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Definition of done
+      description: What should be true once this is fixed? (optional)
+      placeholder: "a regression test for this PGN, docs updated"
+    validations:
+      required: false

@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/hearty22/chess-coach/security/advisories/new
+    about: Please report vulnerabilities privately, not as a public issue.
+  - name: Live demo
+    url: https://chess-coach-web-dun.vercel.app
+    about: Try the deployed app before reporting a bug.
+  - name: Documentation
+    url: https://github.com/hearty22/chess-coach/blob/main/docs/README.md
+    about: Architecture, API, schema, deploy and security notes.
