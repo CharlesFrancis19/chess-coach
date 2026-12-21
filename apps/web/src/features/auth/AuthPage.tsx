@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 
-import { navigate } from "../../shared/router";
+import { navigate } from "../../app/router";
 import { useAuth } from "./auth-context";
 import { fetchGithubEnabled, login, register, startGithubLogin } from "./auth-client";
 import styles from "./AuthPage.module.css";
