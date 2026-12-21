@@ -1,9 +1,5 @@
 import { hash, verify } from "@node-rs/argon2";
 
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@hearty22/chess-contracts";
-
-export { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH };
-
 /** Parámetros OWASP para argon2id: 19 MiB, 2 pasadas, 1 hilo. */
 const OPTIONS = {
   memoryCost: 19456,
@@ -28,5 +24,7 @@ export async function wastePasswordTime(password: string): Promise<void> {
   await verify(DUMMY_HASH, password, OPTIONS);
 }
 
+export const PASSWORD_MIN_LENGTH = 10;
+export const PASSWORD_MAX_LENGTH = 128;
 export const MAX_FAILED_LOGINS = 5;
 export const LOCKOUT_MS = 15 * 60 * 1000;
