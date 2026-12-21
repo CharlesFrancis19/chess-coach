@@ -1,13 +1,15 @@
 import { Chessboard, type PieceDropHandlerArgs } from "react-chessboard";
 import { remaining, type ClockState, type Color, type GameState } from "@hearty22/chess-core";
 
+import { useNow } from "../../entities/clock/useNow";
 import { formatClock } from "../../shared/format";
 import styles from "./BoardPanel.module.css";
 
 interface BoardPanelProps {
   game: GameState;
+  fen: string;
+  interactive: boolean;
   clock: ClockState | null;
-  now: number;
   playerColor: Color;
   thinking: boolean;
   statusText: string;
@@ -27,10 +29,25 @@ function remainingFor(clock: ClockState | null, side: Color, now: number): numbe
   return remaining(clock, side, now);
 }
 
+function Clock({
+  clock,
+  side,
+  active,
+}: {
+  clock: ClockState | null;
+  side: Color;
+  active: boolean;
+}) {
+  const now = useNow(active);
+  const label = clock ? formatClock(remainingFor(clock, side, now) ?? 0) : "Sin reloj";
+  return <span className={active ? styles.clockActive : styles.clock}>{label}</span>;
+}
+
 export function BoardPanel({
   game,
+  fen,
+  interactive,
   clock,
-  now,
   playerColor,
   thinking,
   statusText,
@@ -46,14 +63,6 @@ export function BoardPanel({
   const bottomColor: Color = playerColor;
   const canMove = !thinking && game.status === "active";
 
-  const clockLabel = (side: Color) => {
-    if (!clock) {
-      return "Sin reloj";
-    }
-    const value = remainingFor(clock, side, now) ?? 0;
-    return formatClock(value);
-  };
-
   const activeSide = clock?.running ?? null;
 
   return (
@@ -64,17 +73,15 @@ export function BoardPanel({
 
       <div className={styles.playerRow}>
         <span className={styles.playerName}>{topColor === "white" ? "Blancas" : "Negras"}</span>
-        <span className={activeSide === topColor ? styles.clockActive : styles.clock}>
-          {clockLabel(topColor)}
-        </span>
+        <Clock clock={clock} side={topColor} active={activeSide === topColor} />
       </div>
 
       <div className={styles.boardWrap}>
         <Chessboard
           options={{
-            position: game.fen,
+            position: fen,
             boardOrientation: playerColor,
-            allowDragging: canMove,
+            allowDragging: interactive && canMove,
             onPieceDrop: onDrop,
             animationDurationInMs: 150,
             boardStyle: { borderRadius: "10px", overflow: "hidden" },
@@ -118,9 +125,7 @@ export function BoardPanel({
 
       <div className={styles.playerRow}>
         <span className={styles.playerName}>{bottomColor === "white" ? "Blancas" : "Negras"}</span>
-        <span className={activeSide === bottomColor ? styles.clockActive : styles.clock}>
-          {clockLabel(bottomColor)}
-        </span>
+        <Clock clock={clock} side={bottomColor} active={activeSide === bottomColor} />
       </div>
 
       <div className={styles.statusRow}>
