@@ -1,7 +1,7 @@
 import { buildReport, parseGame, type PositionEval } from "@hearty22/chess-core";
 
-import { createAiGenerator } from "../src/modules/coach/generate.js";
-import { runCoach } from "../src/modules/coach/service.js";
+import { createAiGenerator } from "../src/coach/generate.js";
+import { runCoach } from "../src/coach/service.js";
 
 const PGN = `[Event "Eval fixture"]
 [White "Blancas"]
