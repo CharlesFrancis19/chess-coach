@@ -15,6 +15,8 @@ docker compose up --build
 - La web sirve `/engine/*` con caché inmutable y MIME `application/wasm`.
 - La API espera un healthcheck en `/api/health` antes de levantar la web.
 - `WEB_ORIGIN` en `docker-compose.yml` habilita CORS para `http://localhost:8080`.
+- La API espera a `db` y aplica migraciones al arrancar (`node dist/db/migrate.js`).
+- `DATABASE_URL` usa el host `db` dentro de la red de Compose.
 
 ### Variables
 
