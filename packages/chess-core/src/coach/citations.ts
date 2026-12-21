@@ -1,4 +1,4 @@
-import type { GameReport } from "../report/index.js";
+import type { GameReport } from "../report/types.js";
 import type { CoachAnswer, CitationCheck } from "./types.js";
 
 /**
