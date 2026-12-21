@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CoachAnswer, GameReport, PlyAnalysis } from "@hearty22/chess-core";
 
-import type { CoachGenerator } from "../src/modules/coach/generate.js";
+import type { CoachGenerator } from "../src/coach/generate.js";
 import { buildServer } from "../src/server.js";
 
 function ply({ ply: index, ...overrides }: Partial<PlyAnalysis> & { ply: number }): PlyAnalysis {
