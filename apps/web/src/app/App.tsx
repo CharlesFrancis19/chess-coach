@@ -3,6 +3,7 @@ import type { PieceDropHandlerArgs } from "react-chessboard";
 import {
   createClock,
   createGame,
+  createGameFromPgn,
   exportPgn,
   flagOnTime,
   needsPromotion,
@@ -13,6 +14,7 @@ import {
   switchTurn,
   type ClockState,
   type Color,
+  type GameMeta,
   type GameReport,
   type GameState,
 } from "@hearty22/chess-core";
@@ -23,6 +25,7 @@ import { useFlagWatcher } from "../entities/clock/useFlagWatcher";
 import { useEngine } from "../entities/engine/useEngine";
 import { AnalysisPanel } from "../features/analysis/AnalysisPanel";
 import { HistoryPanel } from "../features/history/HistoryPanel";
+import { ImportPgnDialog, type ImportPgnInput } from "../features/import/ImportPgnDialog";
 import { CoachPanel } from "../features/coach/CoachPanel";
 import { useAuth } from "../features/auth/auth-context";
 import { ReportPanel } from "../features/report/ReportPanel";
@@ -47,12 +50,23 @@ function opposite(color: Color): Color {
   return color === "white" ? "black" : "white";
 }
 
+function dateFromPgn(value: string | undefined): string | null {
+  if (!value) return null;
+  const match = /^(\d{4})[-.](\d{2})[-.](\d{2})/.exec(value);
+  if (!match) return null;
+  const date = new Date(`${match[1]}-${match[2]}-${match[3]}T12:00:00.000Z`);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
 function statusTextFor(
   game: GameState,
   thinking: boolean,
   playerColor: Color,
   turn: Color,
 ): string {
+  if (game.status === "imported") {
+    return `Partida importada · ${formatResult(game.result)}`;
+  }
   if (game.status === "checkmate") {
     return game.result === (playerColor === "white" ? "1-0" : "0-1")
       ? "Jaque mate. Ganaste."
@@ -95,7 +109,7 @@ export function App() {
       Date.now(),
     );
   });
-  const [gameId, setGameId] = useState(() => crypto.randomUUID());
+  const [gameId, setGameId] = useState<string>(() => crypto.randomUUID());
   const [startedAt, setStartedAt] = useState(() => new Date().toISOString());
   const [thinking, setThinking] = useState(false);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
@@ -114,6 +128,9 @@ export function App() {
   const [reviewPly, setReviewPly] = useState<number | null>(null);
   const [localCount, setLocalCount] = useState(0);
   const [importing, setImporting] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [currentPgn, setCurrentPgn] = useState<string | null>(null);
+  const [players, setPlayers] = useState<{ white?: string; black?: string }>({});
 
   const savedRef = useRef<string | null>(null);
   const engineBusy = useRef(false);
@@ -157,8 +174,19 @@ export function App() {
             ownerId: user.id,
             syncedAt: new Date().toISOString(),
           });
+          const hasLocalReport = localReports.some((report) => report.gameId === game.id);
           if (hasReport) {
             reportIds.add(game.id);
+            if (!hasLocalReport) {
+              const remoteReport = await pullReport(game.id).catch(() => null);
+              if (remoteReport) {
+                await reportRepository.save({
+                  gameId: game.id,
+                  report: remoteReport,
+                  createdAt: new Date().toISOString(),
+                });
+              }
+            }
           } else {
             const localReport = localReports.find((report) => report.gameId === game.id);
             if (localReport) {
@@ -336,9 +364,123 @@ export function App() {
     setPromotion(null);
   }
 
+  async function showGame(record: SavedGame, loaded: GameState, meta: GameMeta): Promise<void> {
+    gameToken.current += 1;
+    savedRef.current = record.id;
+    analysisAbort.current?.abort();
+
+    setSettings({
+      levelId: record.levelId === "imported" ? DEFAULT_SETTINGS.levelId : record.levelId,
+      timeControlId:
+        record.timeControlId === "imported" ? DEFAULT_SETTINGS.timeControlId : record.timeControlId,
+      playerColor: record.playerColor,
+    });
+    setGame(loaded);
+    setGameId(record.id);
+    setStartedAt(record.createdAt);
+    setCurrentPgn(record.pgn);
+    setPlayers({ white: meta.white, black: meta.black });
+    setClock(null);
+    setPromotion(null);
+    setNotice(null);
+    setThinking(false);
+    setReport(null);
+    setReportGameId(null);
+    setReviewPly(null);
+    setAnalyzing(false);
+    setProgress(null);
+
+    let saved = await reportRepository.get(record.id);
+
+    if (!saved && user) {
+      try {
+        const remote = await pullReport(record.id);
+        if (remote) {
+          saved = { gameId: record.id, report: remote, createdAt: new Date().toISOString() };
+          await reportRepository.save(saved);
+          setReportGameIds((current) => new Set(current).add(record.id));
+        }
+      } catch {
+        // Sin red: la partida se abre igual y se puede analizar de nuevo.
+      }
+    }
+
+    if (saved && savedRef.current === record.id) {
+      setReport(saved.report);
+      setReportGameId(record.id);
+      setReviewPly(saved.report.plies.length > 0 ? saved.report.plies.length - 1 : null);
+    }
+  }
+
+  async function loadRecord(record: SavedGame): Promise<void> {
+    const { game: loaded, meta } = createGameFromPgn(record.pgn);
+    await showGame(record, loaded, meta);
+  }
+
+  async function handleImportPgn(input: ImportPgnInput): Promise<void> {
+    const normalized = input.pgn.trim();
+    const existing = (await gameRepository.list(ownerId, 100)).find(
+      (game) => game.pgn.trim() === normalized,
+    );
+
+    if (existing) {
+      await loadRecord(existing);
+      setNotice("Esa partida ya estaba importada.");
+      return;
+    }
+
+    const finishedAt = dateFromPgn(input.meta.headers.Date) ?? new Date().toISOString();
+    const record: SavedGame = {
+      id: crypto.randomUUID(),
+      createdAt: finishedAt,
+      finishedAt,
+      result: input.game.result,
+      pgn: normalized,
+      levelId: "imported",
+      timeControlId: "imported",
+      playerColor: input.playerColor,
+      moveCount: input.game.moves.length,
+      ownerId,
+    };
+
+    await gameRepository.save(record);
+
+    let syncError: string | null = null;
+    if (user) {
+      try {
+        await pushGame(record);
+        await gameRepository.markSynced(record.id, new Date().toISOString());
+      } catch {
+        syncError = "Partida importada localmente. Se sincroniza al volver a entrar.";
+      }
+    }
+
+    setHistory(await gameRepository.list(ownerId));
+    await showGame(record, input.game, input.meta);
+    if (syncError) {
+      setNotice(syncError);
+    }
+  }
+
+  async function handleOpenGame(id: string): Promise<void> {
+    const record = await gameRepository.get(id);
+    if (!record) {
+      setNotice("No se encontró la partida");
+      return;
+    }
+
+    try {
+      await loadRecord(record);
+    } catch {
+      setNotice("No se pudo abrir la partida");
+    }
+  }
+
   function handleStart(next: GameSettings): void {
     gameToken.current += 1;
     savedRef.current = null;
+    setCurrentPgn(null);
+    setPlayers({});
     setSettings(next);
     analysisAbort.current?.abort();
     setGame(createGame());
@@ -388,6 +530,7 @@ export function App() {
     try {
       const next = await analyzeGame({
         game,
+        ...(currentPgn ? { pgn: currentPgn } : {}),
         analyzer: instance,
         cache: evalCache,
         depth: 12,
@@ -526,6 +669,23 @@ export function App() {
               </button>
             )}
           </div>
+          <button type="button" className={styles.importButton} onClick={() => setImportOpen(true)}>
+            Importar PGN
+          </button>
+          <button
+            type="button"
+            className={styles.accountButton}
+            onClick={() => navigate("/progress")}
+          >
+            Progreso
+          </button>
+          <button
+            type="button"
+            className={styles.accountButton}
+            onClick={() => navigate("/settings")}
+          >
+            Configuración
+          </button>
           {!authLoading &&
             (user ? (
               <div className={styles.account}>
@@ -557,9 +717,11 @@ export function App() {
           <BoardPanel
             game={game}
             fen={displayFen}
-            interactive={!reviewing}
+            interactive={!reviewing && game.status === "active"}
             clock={clock}
             playerColor={settings.playerColor}
+            whiteName={players.white}
+            blackName={players.black}
             thinking={thinking}
             statusText={statusTextFor(game, thinking, settings.playerColor, turn)}
             notice={notice}
@@ -628,11 +790,7 @@ export function App() {
                 selectedPly={reviewPly}
                 onSelectPly={(ply) => setReviewPly(ply)}
               />
-              <CoachPanel
-                report={report}
-                onSelectPly={(ply) => setReviewPly(ply)}
-                onNotice={setNotice}
-              />
+              <CoachPanel report={report} onSelectPly={(ply) => setReviewPly(ply)} />
             </>
           )}
         </div>
@@ -652,9 +810,16 @@ export function App() {
             importing={importing}
             onImportLocal={() => void handleImportLocal()}
             onOpenReport={(id) => void handleOpenReport(id)}
+            onOpenGame={(id) => void handleOpenGame(id)}
           />
         </aside>
       </main>
+
+      <ImportPgnDialog
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImport={handleImportPgn}
+      />
 
       <footer className={styles.footer}>
         <span>Stockfish 19 · lite single-threaded · GPL-3.0</span>
