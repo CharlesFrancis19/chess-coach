@@ -22,6 +22,11 @@ export interface CoachConfig {
   limits: { question: number; plies: number; reportPlies: number };
 }
 
+export interface CoachHistoryEntry {
+  role: "user" | "coach";
+  text: string;
+}
+
 export interface CoachResponse {
   answer: CoachAnswer;
   check: CitationCheck;
@@ -47,6 +52,7 @@ export async function askCoach(input: {
   report: GameReport;
   plies: number[];
   question?: string;
+  history?: CoachHistoryEntry[];
   signal?: AbortSignal;
 }): Promise<CoachResponse> {
   const response = await apiFetch("/api/coach", {
@@ -63,6 +69,7 @@ export async function askCoach(input: {
       plies: input.plies,
       language: "es",
       ...(input.question ? { question: input.question } : {}),
+      ...(input.history ? { history: input.history } : {}),
     }),
     ...(input.signal ? { signal: input.signal } : {}),
   });
