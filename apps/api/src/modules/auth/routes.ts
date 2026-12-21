@@ -1,5 +1,7 @@
-import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { changePasswordSchema, credentialsSchema } from "@hearty22/chess-contracts";
+import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 
+import type { AppConfig } from "../../config.js";
 import type { Database } from "../../db/client.js";
 import {
   clearAuthCookies,
@@ -7,18 +9,16 @@ import {
   setCsrfCookie,
   setSessionCookie,
 } from "../../http/cookies.js";
-import { hasValidCsrfToken, isAllowedOrigin } from "../../http/csrf.js";
+import { HttpError } from "../../http/errors.js";
+import { assertAllowedOrigin, assertValidCsrf, requireDatabase } from "../../http/guards.js";
+import { requireUser } from "../../http/require-auth.js";
 import { loadSessionFromRequest } from "../../http/session.js";
-import { changePasswordSchema, credentialsSchema } from "./schemas.js";
+import { parseInput } from "../../http/validation.js";
 import { changePassword, login, register, revokeAllSessions, revokeSession } from "./service.js";
 
 export interface AuthRoutesOptions {
-  env: NodeJS.ProcessEnv;
+  config: AppConfig;
   db?: Database;
-}
-
-function unavailable(reply: FastifyReply) {
-  return reply.code(503).send({ error: "La autenticación no está configurada" });
 }
 
 function userAgent(request: FastifyRequest): string | undefined {
@@ -26,58 +26,25 @@ function userAgent(request: FastifyRequest): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-function rejectOrigin(request: FastifyRequest, reply: FastifyReply, env: NodeJS.ProcessEnv) {
-  if (isAllowedOrigin(request, env)) {
-    return false;
-  }
-  void reply.code(403).send({ error: "Origen no permitido" });
-  return true;
-}
-
-function rejectCsrf(request: FastifyRequest, reply: FastifyReply) {
-  if (hasValidCsrfToken(request)) {
-    return false;
-  }
-  void reply.code(403).send({ error: "Token CSRF inválido" });
-  return true;
-}
-
-function applyCookies(
-  request: FastifyRequest,
-  reply: FastifyReply,
-  sessionToken: string,
-  csrfToken: string,
-): void {
-  setSessionCookie(request, reply, sessionToken);
-  setCsrfCookie(request, reply, csrfToken);
-}
-
 export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (app, options) => {
-  const { db, env } = options;
+  const { config } = options;
+  const authUnavailable = "La autenticación no está configurada";
 
   app.post(
     "/api/auth/register",
     { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      if (!db) return unavailable(reply);
-      if (rejectOrigin(request, reply, env)) return reply;
+      const db = requireDatabase(options.db, authUnavailable);
+      assertAllowedOrigin(request, config);
+      const input = parseInput(credentialsSchema, request.body);
 
-      const parsed = credentialsSchema.safeParse(request.body);
-      if (!parsed.success) {
-        return reply.code(400).send({
-          error: "Datos inválidos",
-          issues: parsed.error.issues.map((issue) => issue.message),
-        });
-      }
-
-      const result = await register(db, parsed.data, userAgent(request));
+      const result = await register(db, input, userAgent(request));
       if (!result.ok) {
-        return reply.code(409).send({
-          error: "No se pudo crear la cuenta. Si ya tenés una, iniciá sesión.",
-        });
+        throw new HttpError(409, "No se pudo crear la cuenta. Si ya tenés una, iniciá sesión.");
       }
 
-      applyCookies(request, reply, result.sessionToken, result.csrfToken);
+      setSessionCookie(request, reply, result.sessionToken);
+      setCsrfCookie(request, reply, result.csrfToken);
       return reply.code(201).send({ user: result.user });
     },
   );
@@ -86,23 +53,17 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (app, opt
     "/api/auth/login",
     { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      if (!db) return unavailable(reply);
-      if (rejectOrigin(request, reply, env)) return reply;
+      const db = requireDatabase(options.db, authUnavailable);
+      assertAllowedOrigin(request, config);
+      const input = parseInput(credentialsSchema, request.body);
 
-      const parsed = credentialsSchema.safeParse(request.body);
-      if (!parsed.success) {
-        return reply.code(400).send({
-          error: "Datos inválidos",
-          issues: parsed.error.issues.map((issue) => issue.message),
-        });
-      }
-
-      const result = await login(db, parsed.data, userAgent(request));
+      const result = await login(db, input, userAgent(request));
       if (!result.ok) {
-        return reply.code(401).send({ error: "Email o contraseña incorrectos" });
+        throw new HttpError(401, "Email o contraseña incorrectos");
       }
 
-      applyCookies(request, reply, result.sessionToken, result.csrfToken);
+      setSessionCookie(request, reply, result.sessionToken);
+      setCsrfCookie(request, reply, result.csrfToken);
       return reply.send({ user: result.user });
     },
   );
@@ -111,8 +72,7 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (app, opt
     "/api/auth/session",
     { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      if (!db) return unavailable(reply);
-
+      const db = requireDatabase(options.db, authUnavailable);
       const session = await loadSessionFromRequest(db, request);
       if (!session) {
         return reply.send({ user: null });
@@ -133,13 +93,13 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (app, opt
     "/api/auth/logout",
     { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      if (rejectOrigin(request, reply, env)) return reply;
-      if (rejectCsrf(request, reply)) return reply;
+      assertAllowedOrigin(request, config);
+      assertValidCsrf(request);
 
-      if (db) {
-        const session = await loadSessionFromRequest(db, request);
+      if (options.db) {
+        const session = await loadSessionFromRequest(options.db, request);
         if (session) {
-          await revokeSession(db, session.sessionId);
+          await revokeSession(options.db, session.sessionId);
         }
       }
 
@@ -152,13 +112,13 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (app, opt
     "/api/auth/logout-all",
     { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      if (!db) return unavailable(reply);
-      if (rejectOrigin(request, reply, env)) return reply;
-      if (rejectCsrf(request, reply)) return reply;
+      const db = requireDatabase(options.db, authUnavailable);
+      assertAllowedOrigin(request, config);
+      assertValidCsrf(request);
 
       const session = await loadSessionFromRequest(db, request);
       if (!session) {
-        return reply.code(401).send({ error: "Sesión inválida" });
+        throw new HttpError(401, "Sesión inválida");
       }
 
       await revokeAllSessions(db, session.id);
@@ -171,31 +131,20 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (app, opt
     "/api/auth/password",
     { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      if (!db) return unavailable(reply);
-      if (rejectOrigin(request, reply, env)) return reply;
-      if (rejectCsrf(request, reply)) return reply;
-
-      const session = await loadSessionFromRequest(db, request);
-      if (!session) {
-        return reply.code(401).send({ error: "Sesión inválida" });
-      }
-
-      const parsed = changePasswordSchema.safeParse(request.body);
-      if (!parsed.success) {
-        return reply.code(400).send({
-          error: "Datos inválidos",
-          issues: parsed.error.issues.map((issue) => issue.message),
-        });
-      }
+      const db = requireDatabase(options.db, authUnavailable);
+      assertAllowedOrigin(request, config);
+      assertValidCsrf(request);
+      const session = await requireUser(db, request);
+      const input = parseInput(changePasswordSchema, request.body);
 
       const result = await changePassword(db, {
         userId: session.id,
         sessionId: session.sessionId,
-        ...parsed.data,
+        ...input,
       });
 
       if (!result.ok) {
-        return reply.code(400).send({ error: "La contraseña actual no es correcta" });
+        throw new HttpError(400, "La contraseña actual no es correcta");
       }
 
       return reply.send({ ok: true });
