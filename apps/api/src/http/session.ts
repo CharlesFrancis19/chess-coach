@@ -59,3 +59,7 @@ export async function loadSessionFromRequest(
 
   return loadSession(db, token);
 }
+
+export async function touchSession(db: Database, sessionId: string): Promise<void> {
+  await db.update(sessions).set({ lastUsedAt: new Date() }).where(eq(sessions.id, sessionId));
+}
