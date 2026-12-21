@@ -4,7 +4,7 @@ import type { FastifyRequest } from "fastify";
 
 import { CSRF_COOKIE } from "./cookies.js";
 
-function safeEqual(left: string, right: string): boolean {
+export function safeEqualStrings(left: string, right: string): boolean {
   const a = Buffer.from(left);
   const b = Buffer.from(right);
   return a.length === b.length && timingSafeEqual(a, b);
@@ -22,7 +22,7 @@ export function hasValidCsrfToken(request: FastifyRequest): boolean {
     return false;
   }
 
-  return safeEqual(cookie, header);
+  return safeEqualStrings(cookie, header);
 }
 
 /**
