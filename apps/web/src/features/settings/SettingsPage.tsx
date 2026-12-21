@@ -7,7 +7,7 @@ import { useCoachKeys } from "../coach/coach-key-context";
 import { useCoachSettings } from "../coach/use-coach-settings";
 import styles from "./SettingsPage.module.css";
 
-export function SettingsPage() {
+export function SettingsPage({ embedded = false }: { embedded?: boolean }) {
   const { user, loading, logout } = useAuth();
   const { provider, model, reasoning, setProvider, setModel, setReasoning } = useCoachSettings();
   const { getKey, setKey, clearKey } = useCoachKeys();
@@ -45,15 +45,17 @@ export function SettingsPage() {
   }
 
   return (
-    <main className={styles.page}>
+    <section className={embedded ? styles.embedded : styles.page}>
       <header className={styles.header}>
         <div>
-          <p className={styles.kicker}>Chess Coach</p>
+          <p className={styles.kicker}>{embedded ? "Ajustes" : "Chess Coach"}</p>
           <h1 className={styles.title}>Configuración</h1>
         </div>
-        <button type="button" className={styles.back} onClick={() => navigate("/")}>
-          Volver al tablero
-        </button>
+        {!embedded && (
+          <button type="button" className={styles.back} onClick={() => navigate("/")}>
+            Volver al tablero
+          </button>
+        )}
       </header>
 
       <div className={styles.grid}>
@@ -181,7 +183,19 @@ export function SettingsPage() {
             </>
           )}
         </section>
+
+        <section className={`${styles.card} ${styles.cardWide}`} aria-labelledby="privacy-title">
+          <h2 id="privacy-title" className={styles.cardTitle}>
+            Privacidad
+          </h2>
+          <ul className={styles.privacyList}>
+            <li>La API key vive solo en memoria. No se escribe en IndexedDB ni en el servidor.</li>
+            <li>Las partidas y reportes se guardan en IndexedDB y, con sesión, en Postgres.</li>
+            <li>El chat del coach no se guarda: el servidor recibe el turno y lo descarta.</li>
+            <li>Cerrar sesión limpia la key; el proveedor, modelo y razonamiento se mantienen.</li>
+          </ul>
+        </section>
       </div>
-    </main>
+    </section>
   );
 }
