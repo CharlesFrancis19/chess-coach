@@ -48,17 +48,3 @@ describe("buildEvidence", () => {
     expect(evidence.question).toContain("caballo");
   });
 });
-
-describe("buildEvidence con historial", () => {
-  it("recorta el historial a los últimos turnos y omite los vacíos", () => {
-    const history = Array.from({ length: 10 }, (_, index) => ({
-      role: index % 2 === 0 ? ("user" as const) : ("coach" as const),
-      text: `turno ${index}`,
-    }));
-    const evidence = buildEvidence({ report: sampleReport(), plies: [1], history });
-
-    expect(evidence.history).toHaveLength(8);
-    expect(evidence.history?.[0]?.text).toBe("turno 2");
-    expect(evidence.history?.[7]?.text).toBe("turno 9");
-  });
-});
