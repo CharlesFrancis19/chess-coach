@@ -2,7 +2,7 @@ import { makeSanAndPlay } from "chessops/san";
 import { isNormal } from "chessops/types";
 import { parseUci } from "chessops/util";
 
-import { loadPosition } from "../game/index.js";
+import { loadPosition } from "../game/position.js";
 
 /**
  * Convierte una variante principal en UCI a SAN desde una posición.
