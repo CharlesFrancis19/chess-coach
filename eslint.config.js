@@ -21,5 +21,11 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    files: ["apps/web/**/*.{ts,tsx}"],
+    languageOptions: {
+      globals: { ...globals.browser },
+    },
+  },
   prettier,
 );
