@@ -3,7 +3,6 @@ import {
   buildReport,
   exportPgn,
   pvToSan,
-  terminalEval,
   type EngineInfo,
   type GameReport,
   type GameState,
@@ -21,8 +20,6 @@ export interface AnalyzeGameProgress {
 
 export interface AnalyzeGameOptions {
   game: GameState;
-  /** PGN original; si falta se exporta desde `game`. */
-  pgn?: string;
   analyzer: Analyzer;
   cache: EvalCache;
   depth: number;
@@ -73,11 +70,6 @@ async function evaluatePosition(
   fen: string,
   depth: number,
 ): Promise<PositionEval> {
-  const terminal = terminalEval(fen);
-  if (terminal) {
-    return terminal;
-  }
-
   const key = evalKey(ENGINE_NAME, depth, fen);
   const cached = await options.cache.get(key);
   if (cached) {
@@ -126,7 +118,7 @@ async function evaluatePosition(
  * profunda sobre las peores jugadas. Reutiliza la caché por FEN y profundidad.
  */
 export async function analyzeGame(options: AnalyzeGameOptions): Promise<GameReport> {
-  const pgn = options.pgn ?? exportPgn({ moves: options.game.moves, result: options.game.result });
+  const pgn = exportPgn({ moves: options.game.moves, result: options.game.result });
   const fens = collectFens(options.game);
   const evals = new Map<string, PositionEval>();
 
