@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatClock, formatEvaluation, formatResult } from "./format";
+import { formatClock, formatEvalCp, formatEvaluation, formatResult } from "./format";
 
 describe("formatClock", () => {
   it("muestra minutos y segundos", () => {
@@ -34,6 +34,18 @@ describe("formatEvaluation", () => {
 
   it("devuelve guion sin datos", () => {
     expect(formatEvaluation(undefined, undefined)).toBe("—");
+  });
+});
+
+describe("formatEvalCp", () => {
+  it("detecta mates por el valor alto", () => {
+    expect(formatEvalCp(10_000)).toBe("+M");
+    expect(formatEvalCp(-10_000)).toBe("-M");
+  });
+
+  it("delega el resto a formatEvaluation", () => {
+    expect(formatEvalCp(34)).toBe("+0.34");
+    expect(formatEvalCp(undefined)).toBe("—");
   });
 });
 
