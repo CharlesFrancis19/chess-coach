@@ -6,7 +6,7 @@ import { AnalyzeView } from "../features/analyze/AnalyzeView";
 import { PlayView } from "../features/play/PlayView";
 import { ProgressPage } from "../features/progress/ProgressPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
-import { navigate, usePathname } from "../shared/router";
+import { navigate, usePathname } from "./router";
 import styles from "./AppShell.module.css";
 
 type Tab = "analyze" | "play" | "progress" | "settings";
@@ -93,7 +93,7 @@ export function AppShell() {
           </span>
         </button>
 
-        <div className={styles.tabs} role="tablist" aria-label="Secciones">
+        <nav className={styles.tabs} role="tablist" aria-label="Secciones">
           {TABS.map((entry, index) => (
             <button
               key={entry.id}
@@ -110,7 +110,7 @@ export function AppShell() {
               )}
             </button>
           ))}
-        </div>
+        </nav>
 
         <div className={styles.actions}>
           <span className={`${styles.engine} ${styles[status]}`}>{engineLabel}</span>
