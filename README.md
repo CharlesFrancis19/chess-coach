@@ -157,6 +157,14 @@ The design follows an **analysis lab** look: warm paper, faint grid, red annotat
 
 232 tests: 114 in `chess-core`, 13 in `contracts`, 32 in `engine`, 28 in `web` and 45 in `api`. Database and auth tests only run when `DATABASE_URL` is set (always set in CI). `pnpm arch:check` validates boundaries between packages, modules and layers.
 
+## Contributing
+
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks and commit conventions. Entry points are labeled `good first issue`; larger ideas are under `help wanted`.
+
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Security policy](SECURITY.md) - report vulnerabilities privately, never in a public issue
+- [AGENTS.md](AGENTS.md) - instructions for AI coding agents
+
 ## License
 
 GPL-3.0-or-later. `chessops` and `stockfish` are GPL-3.0.
