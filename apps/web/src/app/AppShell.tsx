@@ -6,7 +6,7 @@ import { AnalyzeView } from "../features/analyze/AnalyzeView";
 import { PlayView } from "../features/play/PlayView";
 import { ProgressPage } from "../features/progress/ProgressPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
-import { navigate, usePathname } from "./router";
+import { navigate, usePathname } from "../shared/router";
 import styles from "./AppShell.module.css";
 
 type Tab = "analyze" | "play" | "progress" | "settings";
