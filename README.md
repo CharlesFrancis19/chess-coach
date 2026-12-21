@@ -25,10 +25,10 @@
 - **Progress tracking**: accuracy, ACPL, mistakes by phase, frequent weaknesses and practice recommendations.
 - **Play Stockfish**: levels, clocks, pause on tab switch and PGN export.
 
-| Analyze | Coach |
-| --- | --- |
-| ![Game analysis with board, evaluation, summary and weaknesses](docs/screenshots/chess-coach-analyze.png) | ![Coach explaining mistakes with citations to report moves](docs/screenshots/chess-coach-coach.png) |
-| **Progress** | **Play** |
+| Analyze                                                                                                      | Coach                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| ![Game analysis with board, evaluation, summary and weaknesses](docs/screenshots/chess-coach-analyze.png)    | ![Coach explaining mistakes with citations to report moves](docs/screenshots/chess-coach-coach.png)       |
+| **Progress**                                                                                                 | **Play**                                                                                                  |
 | ![Progress view with accuracy, ACPL, weaknesses and recent games](docs/screenshots/chess-coach-progress.png) | ![Game against Stockfish with board, clocks and position analysis](docs/screenshots/chess-coach-play.png) |
 
 ## Architecture in thirty seconds
@@ -62,19 +62,19 @@ pnpm install
 
 ## Scripts
 
-| Command            | What it does                     |
-| ------------------ | -------------------------------- |
-| `pnpm dev`         | Web on `http://localhost:5173`   |
-| `pnpm dev:web`     | Web only                         |
-| `pnpm build`       | Build packages and web           |
-| `pnpm preview`     | Serve the web build              |
-| `pnpm typecheck`   | TypeScript in every package      |
-| `pnpm lint`        | ESLint                           |
-| `pnpm test`        | Vitest in every package          |
-| `pnpm arch:check`  | Enforced boundaries and layers   |
-| `pnpm check`       | Full pipeline                    |
-| `pnpm docker:up`   | Web + API with Docker            |
-| `pnpm docker:down` | Stop containers                  |
+| Command            | What it does                   |
+| ------------------ | ------------------------------ |
+| `pnpm dev`         | Web on `http://localhost:5173` |
+| `pnpm dev:web`     | Web only                       |
+| `pnpm build`       | Build packages and web         |
+| `pnpm preview`     | Serve the web build            |
+| `pnpm typecheck`   | TypeScript in every package    |
+| `pnpm lint`        | ESLint                         |
+| `pnpm test`        | Vitest in every package        |
+| `pnpm arch:check`  | Enforced boundaries and layers |
+| `pnpm check`       | Full pipeline                  |
+| `pnpm docker:up`   | Web + API with Docker          |
+| `pnpm docker:down` | Stop containers                |
 
 ## Environment variables
 
@@ -86,19 +86,19 @@ pnpm install
 
 ### API
 
-| Variable               | Default             | Purpose                                                              |
-| ---------------------- | ------------------- | -------------------------------------------------------------------- |
-| `PORT`                 | `3001`              | HTTP port                                                            |
-| `DATABASE_URL`         | empty               | Postgres for accounts, games, reports and settings                   |
-| `WEB_ORIGIN`           | —                   | Comma-separated allowed origins. Required in production              |
-| `TRUST_PROXY`          | `true` in prod      | `true`, `false` or IPs/CIDR trusted for `X-Forwarded-*`              |
-| `COACH_PROVIDER`       | `deepseek`          | Provider in `env` mode                                               |
-| `COACH_MODEL`          | `deepseek-v4-flash` | Model in `env` mode                                                  |
-| `COACH_REASONING`      | `medium`            | `low`, `medium` or `high`                                            |
-| `COACH_API_KEY`        | empty               | When set, the API runs in `env` mode                                 |
-| `GITHUB_CLIENT_ID`     | empty               | GitHub OAuth (all three required together)                           |
-| `GITHUB_CLIENT_SECRET` | empty               | GitHub OAuth                                                         |
-| `GITHUB_CALLBACK_URL`  | empty               | OAuth callback (points to the web proxy)                             |
+| Variable               | Default             | Purpose                                                 |
+| ---------------------- | ------------------- | ------------------------------------------------------- |
+| `PORT`                 | `3001`              | HTTP port                                               |
+| `DATABASE_URL`         | empty               | Postgres for accounts, games, reports and settings      |
+| `WEB_ORIGIN`           | —                   | Comma-separated allowed origins. Required in production |
+| `TRUST_PROXY`          | `true` in prod      | `true`, `false` or IPs/CIDR trusted for `X-Forwarded-*` |
+| `COACH_PROVIDER`       | `deepseek`          | Provider in `env` mode                                  |
+| `COACH_MODEL`          | `deepseek-v4-flash` | Model in `env` mode                                     |
+| `COACH_REASONING`      | `medium`            | `low`, `medium` or `high`                               |
+| `COACH_API_KEY`        | empty               | When set, the API runs in `env` mode                    |
+| `GITHUB_CLIENT_ID`     | empty               | GitHub OAuth (all three required together)              |
+| `GITHUB_CLIENT_SECRET` | empty               | GitHub OAuth                                            |
+| `GITHUB_CALLBACK_URL`  | empty               | OAuth callback (points to the web proxy)                |
 
 Without `COACH_API_KEY`, the web app asks the user for a key and keeps it in memory only. It is never written to IndexedDB, localStorage or sessionStorage.
 
