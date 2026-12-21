@@ -35,7 +35,7 @@ Navegador                                          Servidor
 ## Estructura
 
 ```
-packages/chess-core   Dominio determinístico: PGN, CPL, precisión, reporte, validador. Sin DOM ni red.
+packages/chess-core   Dominio determinístico en módulos: shared, model, notation, evaluation, report, coach.
 packages/engine       Wrapper del motor: interfaz Analyzer, UCI, presets. (Fase 2)
 apps/web              React + Vite + Stockfish WASM. (Fase 2)
 apps/api              Fastify: coach multi-proveedor y proxy de Lichess. (Fase 4)
@@ -63,6 +63,7 @@ pnpm install
 pnpm format:check
 pnpm typecheck
 pnpm lint
+pnpm arch:check
 pnpm test
 pnpm build
 ```
