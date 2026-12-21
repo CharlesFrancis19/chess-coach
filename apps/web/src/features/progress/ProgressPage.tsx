@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { WeaknessTag } from "@hearty22/chess-core";
 
-import { navigate } from "../../shared/router";
+import { navigate } from "../../app/router";
 import { useAuth } from "../auth/auth-context";
 import {
   gameRepository,
@@ -64,7 +64,7 @@ function average(values: number[]): number {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
-export function ProgressPage({ embedded = false }: { embedded?: boolean }) {
+export function ProgressPage() {
   const { user } = useAuth();
   const ownerId = user?.id ?? LOCAL_OWNER;
   const [games, setGames] = useState<SavedGame[]>([]);
@@ -145,17 +145,15 @@ export function ProgressPage({ embedded = false }: { embedded?: boolean }) {
   const trend = useMemo(() => entries.slice(0, 10).reverse(), [entries]);
 
   return (
-    <section className={embedded ? styles.embedded : styles.page}>
+    <main className={styles.page}>
       <header className={styles.header}>
         <div>
           <p className={styles.kicker}>Tus partidas</p>
           <h1 className={styles.title}>Progreso</h1>
         </div>
-        {!embedded && (
-          <button type="button" className={styles.back} onClick={() => navigate("/")}>
-            Volver al tablero
-          </button>
-        )}
+        <button type="button" className={styles.back} onClick={() => navigate("/")}>
+          Volver al tablero
+        </button>
       </header>
 
       {loading ? (
@@ -269,6 +267,6 @@ export function ProgressPage({ embedded = false }: { embedded?: boolean }) {
           </section>
         </>
       )}
-    </section>
+    </main>
   );
 }
