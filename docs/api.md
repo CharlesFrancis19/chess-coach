@@ -100,6 +100,60 @@ Proveedores: `deepseek`, `openai`, `anthropic`, `google`.
 - Un reintento automático solo si la primera respuesta tiene citas inválidas.
 - `maxDuration` en Vercel: 60 segundos.
 
+## Games
+
+Todas requieren sesión. Las escrituras requieren `x-csrf-token`.
+
+### POST /api/games
+
+```json
+{
+  "id": "uuid generado por el cliente",
+  "pgn": "máximo 50 KB",
+  "result": "1-0 | 0-1 | 1/2-1/2 | *",
+  "levelId": "casual",
+  "timeControlId": "5+0",
+  "playerColor": "white | black",
+  "moveCount": 42,
+  "createdAt": "ISO",
+  "finishedAt": "ISO"
+}
+```
+
+- `201` con `{ game }`.
+- `409` si el id pertenece a otro usuario.
+- Reenviar la misma partida es idempotente.
+
+### GET /api/games?limit=20
+
+`{ games: [{ ...game, hasReport }] }`, ordenadas por `finishedAt` descendente. Máximo 50.
+
+### GET /api/games/:id
+
+`{ game }` o `404` si no pertenece al usuario.
+
+### PUT /api/games/:id/report
+
+Body: `GameReport` (versión 1, hasta 400 plies). `204`. Reemplaza el reporte si ya existe.
+
+### GET /api/games/:id/report
+
+`{ report, engine, createdAt }` o `404`.
+
+## Settings
+
+### GET /api/settings
+
+```json
+{ "settings": { "provider": "deepseek", "model": "deepseek-v4-flash", "reasoning": "medium" } }
+```
+
+Sin fila previa devuelve los valores por defecto.
+
+### PUT /api/settings
+
+Requiere CSRF. Body con `provider`, `model` y `reasoning`. Devuelve `{ settings }`. No acepta ni guarda API keys.
+
 ## Auth
 
 Sesiones con cookie `cc_session` (httpOnly, SameSite=Lax) y token CSRF en cookie `cc_csrf` (legible por JavaScript). Los métodos unsafe requieren el header `x-csrf-token` con el valor de esa cookie.
@@ -176,4 +230,6 @@ Setear las cookies de sesión y redirige a la web. En error redirige a `/login?e
 
 ## CORS
 
-Si `WEB_ORIGIN` está definido, solo esos orígenes pueden llamar a la API y se validan en los métodos unsafe. Sin `WEB_ORIGIN`, la API permite cualquier origen (demo). Las cookies de sesión requieren primer dominio: en producción se usa el proxy `/api` de la web.
+Si `WEB_ORIGIN` está definido, solo esos orígenes pueden llamar a la API y se validan en los métodos unsafe. Sin `WEB_ORIGIN`, la API permite cualquier origen (demo).
+
+La web expone `/api/*` como proxy en Vite, nginx y Vercel. Así las cookies de sesión son de primer dominio y no dependen de terceros. El cliente usa rutas relativas; `VITE_API_URL` solo se define si se quiere apuntar a otra API.
