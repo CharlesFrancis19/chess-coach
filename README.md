@@ -90,7 +90,7 @@ Detalle en [`docs/deploy.md`](docs/deploy.md).
 
 ## Tests
 
-157 tests: 105 de `chess-core`, 32 de `engine`, 10 de `web` y 10 de `api`.
+160 tests: 105 de `chess-core`, 32 de `engine`, 10 de `web` y 13 de `api`. El test de migraciones corre solo si `DATABASE_URL` está definida (en CI siempre lo está).
 
 ## Licencia
 
