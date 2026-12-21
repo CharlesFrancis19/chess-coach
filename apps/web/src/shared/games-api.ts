@@ -1,58 +1,55 @@
-import {
-  coachSettingsSchema,
-  gameInputSchema,
-  gameReportResponseSchema,
-  gameReportSchema,
-  gamesResponseSchema,
-  settingsResponseSchema,
-  type CoachSettings,
-  type RemoteGame as RemoteGameContract,
-} from "@hearty22/chess-contracts";
 import type { GameReport } from "@hearty22/chess-core";
 
-import { apiFetch, expectOk, parseResponse } from "./api";
-import type { SavedGame } from "./db";
+import type { SavedGame } from "../shared/db";
+import { apiFetch } from "../shared/api";
 
-export type RemoteGame = RemoteGameContract;
+export interface RemoteGame extends SavedGame {
+  hasReport: boolean;
+}
+
+async function errorMessage(response: Response, fallback: string): Promise<string> {
+  const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+  return payload?.error ?? fallback;
+}
 
 export async function pushGame(game: SavedGame): Promise<void> {
-  const body = gameInputSchema.parse({
-    id: game.id,
-    pgn: game.pgn,
-    result: game.result,
-    levelId: game.levelId,
-    timeControlId: game.timeControlId,
-    playerColor: game.playerColor,
-    moveCount: game.moveCount,
-    createdAt: game.createdAt,
-    finishedAt: game.finishedAt,
-  });
-
   const response = await apiFetch("/api/games", {
     method: "POST",
-    body: JSON.stringify(body),
+    body: JSON.stringify({
+      id: game.id,
+      pgn: game.pgn,
+      result: game.result,
+      levelId: game.levelId,
+      timeControlId: game.timeControlId,
+      playerColor: game.playerColor,
+      moveCount: game.moveCount,
+      createdAt: game.createdAt,
+      finishedAt: game.finishedAt,
+    }),
   });
 
-  await expectOk(response, "No se pudo sincronizar la partida");
+  if (!response.ok) {
+    throw new Error(await errorMessage(response, "No se pudo sincronizar la partida"));
+  }
 }
 
 export async function pushReport(gameId: string, report: GameReport): Promise<void> {
-  const body = gameReportSchema.parse(report);
   const response = await apiFetch(`/api/games/${gameId}/report`, {
     method: "PUT",
-    body: JSON.stringify(body),
+    body: JSON.stringify(report),
   });
 
-  await expectOk(response, "No se pudo sincronizar el reporte");
+  if (!response.ok) {
+    throw new Error(await errorMessage(response, "No se pudo sincronizar el reporte"));
+  }
 }
 
 export async function pullGames(): Promise<RemoteGame[]> {
   const response = await apiFetch("/api/games?limit=20");
-  const payload = await parseResponse(
-    response,
-    gamesResponseSchema,
-    "No se pudo leer el historial",
-  );
+  if (!response.ok) {
+    throw new Error(await errorMessage(response, "No se pudo leer el historial"));
+  }
+  const payload = (await response.json()) as { games: RemoteGame[] };
   return payload.games;
 }
 
@@ -61,34 +58,31 @@ export async function pullReport(gameId: string): Promise<GameReport | null> {
   if (response.status === 404) {
     return null;
   }
-  const payload = await parseResponse(
-    response,
-    gameReportResponseSchema,
-    "No se pudo leer el reporte",
-  );
+  if (!response.ok) {
+    throw new Error(await errorMessage(response, "No se pudo leer el reporte"));
+  }
+  const payload = (await response.json()) as { report: GameReport };
   return payload.report;
 }
 
-export async function pullSettings(): Promise<CoachSettings> {
+export interface CoachSettings {
+  provider: string;
+  model: string;
+  reasoning: string;
+}
+
+export async function pullSettings(): Promise<CoachSettings | null> {
   const response = await apiFetch("/api/settings");
-  const payload = await parseResponse(
-    response,
-    settingsResponseSchema,
-    "No se pudieron leer los ajustes",
-  );
+  if (!response.ok) {
+    return null;
+  }
+  const payload = (await response.json()) as { settings: CoachSettings };
   return payload.settings;
 }
 
-export async function pushSettings(settings: CoachSettings): Promise<CoachSettings> {
-  const body = coachSettingsSchema.parse(settings);
-  const response = await apiFetch("/api/settings", {
+export async function pushSettings(settings: CoachSettings): Promise<void> {
+  await apiFetch("/api/settings", {
     method: "PUT",
-    body: JSON.stringify(body),
+    body: JSON.stringify(settings),
   });
-  const payload = await parseResponse(
-    response,
-    settingsResponseSchema,
-    "No se pudieron guardar los ajustes",
-  );
-  return payload.settings;
 }
