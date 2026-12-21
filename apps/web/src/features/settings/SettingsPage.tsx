@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { navigate } from "../../app/router";
+import { navigate } from "../../shared/router";
 import { useAuth } from "../auth/auth-context";
 import { fetchCoachConfig, type CoachConfig } from "../coach/coach-client";
 import { useCoachKeys } from "../coach/coach-key-context";
