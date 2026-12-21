@@ -2,6 +2,12 @@ import { buildServer } from "./server.js";
 import { loadConfig } from "./config.js";
 import { createDatabase } from "./db/client.js";
 
+try {
+  process.loadEnvFile();
+} catch {
+  // Sin .env: las variables vienen del entorno (Docker, Vercel) o hay defaults.
+}
+
 const config = loadConfig();
 const database = config.DATABASE_URL ? createDatabase(config.DATABASE_URL) : null;
 const app = buildServer({ ...(database ? { db: database.db } : {}) });
