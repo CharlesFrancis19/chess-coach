@@ -12,36 +12,24 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "eval": "tsx scripts/eval-coach.ts",
-    "predev": "pnpm --filter @hearty22/chess-core build && pnpm --filter @hearty22/chess-contracts build",
-    "pretypecheck": "pnpm --filter @hearty22/chess-core build && pnpm --filter @hearty22/chess-contracts build",
-    "pretest": "pnpm --filter @hearty22/chess-core build && pnpm --filter @hearty22/chess-contracts build",
-    "prebuild": "pnpm --filter @hearty22/chess-core build && pnpm --filter @hearty22/chess-contracts build",
-    "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "eval": "tsx scripts/eval-coach.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.119",
-    "@ai-sdk/deepseek": "^3.0.101",
-    "@ai-sdk/google": "^4.0.144",
+    "@ai-sdk/deepseek": "^3.0.97",
+    "@ai-sdk/google": "^4.0.138",
     "@ai-sdk/openai": "^4.0.133",
-    "@fastify/cookie": "^11.1.6",
     "@fastify/cors": "^11.4.3",
     "@fastify/rate-limit": "^11.3.0",
-    "@hearty22/chess-contracts": "workspace:*",
     "@hearty22/chess-core": "workspace:*",
-    "@node-rs/argon2": "^2.2.2",
     "ai": "^7.1.4",
-    "drizzle-orm": "^0.45.4",
-    "fastify": "^5.12.10",
-    "postgres": "^4.3.0",
+    "fastify": "^5.12.9",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "drizzle-kit": "^0.31.11",
     "tsup": "^9.0.0",
-    "tsx": "^4.23.16",
+    "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   }
