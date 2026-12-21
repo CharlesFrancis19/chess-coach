@@ -3,8 +3,7 @@ import type { Color } from "../model/index.js";
 /** Resultado en formato PGN. */
 export type PgnResult = "1-0" | "0-1" | "1/2-1/2" | "*";
 
-export type GameStatus =
-  "active" | "checkmate" | "stalemate" | "draw" | "resigned" | "timeout" | "imported";
+export type GameStatus = "active" | "checkmate" | "stalemate" | "draw" | "resigned" | "timeout";
 
 /** Una jugada jugada dentro de la partida viva. */
 export interface GameMove {
