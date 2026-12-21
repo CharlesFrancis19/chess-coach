@@ -1,6 +1,6 @@
 import { AuthPage } from "../features/auth/AuthPage";
-import { AppShell } from "./AppShell";
-import { usePathname } from "../shared/router";
+import { App } from "./App";
+import { usePathname } from "./router";
 
 export function Root() {
   const pathname = usePathname();
@@ -13,5 +13,5 @@ export function Root() {
     return <AuthPage mode="register" />;
   }
 
-  return <AppShell />;
+  return <App />;
 }
