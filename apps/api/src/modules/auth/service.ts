@@ -2,18 +2,22 @@ import type { Database } from "../../db/client.js";
 import { SESSION_TTL_MS } from "../../http/cookies.js";
 import { hashToken, newToken } from "../../http/session.js";
 import {
+  createOauthUser,
   createSession,
   createUser,
   deleteOtherSessions,
   deleteSession,
   deleteUserSessions,
+  findOauthAccount,
   findUserByEmail,
   findUserById,
+  linkOauthAccount,
   registerLoginFailure,
   resetLoginFailures,
   trimSessions,
   updatePassword,
 } from "./repository.js";
+import type { GithubProfile } from "./github.js";
 import {
   hashPassword,
   LOCKOUT_MS,
@@ -48,7 +52,7 @@ function publicUser(user: { id: string; email: string; createdAt: Date }): Publi
   return { id: user.id, email: user.email, createdAt: user.createdAt.toISOString() };
 }
 
-async function issueSession(
+export async function startSession(
   db: Database,
   user: { id: string; email: string; createdAt: Date },
   userAgent?: string,
@@ -82,7 +86,7 @@ export async function register(
 
   const passwordHash = await hashPassword(input.password);
   const user = await createUser(db, input.email, passwordHash);
-  return issueSession(db, user, userAgent);
+  return startSession(db, user, userAgent);
 }
 
 export async function login(
@@ -113,7 +117,33 @@ export async function login(
   }
 
   await resetLoginFailures(db, user.id);
-  return issueSession(db, user, userAgent);
+  return startSession(db, user, userAgent);
+}
+
+export async function loginWithGithub(
+  db: Database,
+  profile: GithubProfile,
+  userAgent?: string,
+): Promise<AuthSuccess> {
+  const linked = await findOauthAccount(db, "github", profile.id);
+
+  if (linked) {
+    const user = await findUserById(db, linked.userId);
+    if (!user) {
+      throw new Error("La cuenta vinculada no existe");
+    }
+    return startSession(db, user, userAgent);
+  }
+
+  const existing = await findUserByEmail(db, profile.email);
+  if (existing) {
+    await linkOauthAccount(db, existing.id, "github", profile.id);
+    return startSession(db, existing, userAgent);
+  }
+
+  const user = await createOauthUser(db, profile.email);
+  await linkOauthAccount(db, user.id, "github", profile.id);
+  return startSession(db, user, userAgent);
 }
 
 export async function changePassword(
