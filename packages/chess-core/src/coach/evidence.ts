@@ -1,4 +1,4 @@
-import { EvidenceError } from "../shared/errors.js";
+import { EvidenceError } from "../shared/index.js";
 import type { BuildEvidenceInput, CoachEvidence } from "./types.js";
 
 /**
