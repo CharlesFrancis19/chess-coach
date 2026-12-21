@@ -10,11 +10,13 @@ import {
   type CoachResponse,
 } from "./coach-client";
 import { useCoachKeys } from "./coach-key-context";
+import { formatEvalCp, formatLoss } from "../../shared/format";
 import { useCoachSettings } from "./use-coach-settings";
 import styles from "./CoachPanel.module.css";
 
 interface CoachPanelProps {
   report: GameReport;
+  selectedPly?: number | null;
   onSelectPly: (ply: number) => void;
 }
 
@@ -63,7 +65,7 @@ function coachMessage(response: CoachResponse): ChatMessage {
   };
 }
 
-export function CoachPanel({ report, onSelectPly }: CoachPanelProps) {
+export function CoachPanel({ report, selectedPly = null, onSelectPly }: CoachPanelProps) {
   const { provider, model, reasoning, setProvider, setModel, setReasoning } = useCoachSettings();
   const { getKey, setKey, clearKey } = useCoachKeys();
   const [config, setConfig] = useState<CoachConfig | null>(null);
@@ -73,7 +75,12 @@ export function CoachPanel({ report, onSelectPly }: CoachPanelProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [explanation, setExplanation] = useState<CoachResponse | null>(null);
+  const [explanationError, setExplanationError] = useState<string | null>(null);
+  const [explaining, setExplaining] = useState(false);
   const abort = useRef<AbortController | null>(null);
+  const explanationAbort = useRef<AbortController | null>(null);
+  const explanationCache = useRef<Map<number, CoachResponse>>(new Map());
   const logRef = useRef<HTMLDivElement | null>(null);
   const apiKey = getKey(provider);
 
@@ -88,6 +95,8 @@ export function CoachPanel({ report, onSelectPly }: CoachPanelProps) {
     effectivePlies.length > 0 &&
     !busy &&
     (config.mode !== "byok" || apiKey.length >= 10);
+  const selectedMove =
+    selectedPly === null ? null : (report.plies.find((ply) => ply.ply === selectedPly) ?? null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -106,7 +115,20 @@ export function CoachPanel({ report, onSelectPly }: CoachPanelProps) {
     setMessages([]);
     setError(null);
     setQuestion("");
+    explanationCache.current.clear();
+    setExplanation(null);
+    setExplanationError(null);
   }, [report, candidates]);
+
+  useEffect(() => {
+    if (selectedPly === null) {
+      setExplanation(null);
+      setExplanationError(null);
+      return;
+    }
+    setExplanation(explanationCache.current.get(selectedPly) ?? null);
+    setExplanationError(null);
+  }, [selectedPly]);
 
   useEffect(() => {
     const node = logRef.current;
@@ -116,7 +138,10 @@ export function CoachPanel({ report, onSelectPly }: CoachPanelProps) {
   }, [messages, busy]);
 
   useEffect(() => {
-    return () => abort.current?.abort();
+    return () => {
+      abort.current?.abort();
+      explanationAbort.current?.abort();
+    };
   }, []);
 
   function changeProvider(next: string): void {
@@ -187,6 +212,45 @@ export function CoachPanel({ report, onSelectPly }: CoachPanelProps) {
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     void send(question);
+  }
+
+  async function explainSelected(): Promise<void> {
+    if (!selectedMove || !canAsk || explaining) {
+      return;
+    }
+    if (explanationCache.current.has(selectedMove.ply)) {
+      setExplanation(explanationCache.current.get(selectedMove.ply) ?? null);
+      return;
+    }
+
+    const controller = new AbortController();
+    explanationAbort.current = controller;
+    setExplaining(true);
+    setExplanationError(null);
+
+    try {
+      const response = await askCoach({
+        apiKey,
+        provider,
+        model: model.trim(),
+        reasoning,
+        report,
+        plies: [selectedMove.ply],
+        question: `¿Por qué ${selectedMove.san} fue ${selectedMove.classification === "blunder" ? "un error grave" : selectedMove.classification === "mistake" ? "un error" : "una jugada mejorable"} y qué era mejor?`,
+        signal: controller.signal,
+      });
+      explanationCache.current.set(selectedMove.ply, response);
+      setExplanation(response);
+    } catch (cause) {
+      if (!controller.signal.aborted) {
+        setExplanationError(
+          cause instanceof Error ? cause.message : "El coach no pudo explicar la jugada",
+        );
+      }
+    } finally {
+      setExplaining(false);
+      explanationAbort.current = null;
+    }
   }
 
   return (
@@ -315,6 +379,89 @@ export function CoachPanel({ report, onSelectPly }: CoachPanelProps) {
             </div>
           )}
         </>
+      )}
+
+      {selectedMove && (
+        <div className={styles.context}>
+          <div className={styles.contextHead}>
+            <div>
+              <span className={styles.contextKicker}>Jugada seleccionada</span>
+              <strong className={styles.contextMove}>
+                {selectedMove.moveNumber}
+                {selectedMove.color === "white" ? "." : "..."} {selectedMove.san}
+              </strong>
+            </div>
+            <span className={styles[selectedMove.classification]}>
+              {selectedMove.classification === "blunder"
+                ? "Error grave"
+                : selectedMove.classification === "mistake"
+                  ? "Error"
+                  : selectedMove.classification === "inaccuracy"
+                    ? "Inexactitud"
+                    : selectedMove.classification === "best"
+                      ? "Mejor"
+                      : "Buena"}
+            </span>
+          </div>
+          <p className={styles.contextData}>
+            Evaluación {formatEvalCp(selectedMove.evalBefore)} →{" "}
+            {formatEvalCp(selectedMove.evalAfter)} · pérdida {formatLoss(selectedMove.cpLoss)}
+            {selectedMove.bestLineSan[0] ? ` · mejor ${selectedMove.bestLineSan[0]}` : ""}
+          </p>
+          {selectedMove.bestLineSan.length > 0 && (
+            <p className={styles.contextLine}>{selectedMove.bestLineSan.slice(0, 6).join(" ")}</p>
+          )}
+          <button
+            type="button"
+            className={styles.explain}
+            onClick={() => void explainSelected()}
+            disabled={!canAsk || explaining}
+          >
+            {explaining
+              ? "Pensando…"
+              : selectedMove.classification === "blunder" ||
+                  selectedMove.classification === "mistake"
+                ? "¿Por qué fue un error?"
+                : "Explicar esta jugada"}
+          </button>
+
+          {explanationError && <p className={styles.error}>{explanationError}</p>}
+          {explanation && (
+            <div className={styles.explanation}>
+              <p className={styles.summary}>{explanation.answer.summary}</p>
+              <ul className={styles.claims}>
+                {explanation.answer.claims.map((claim) => (
+                  <li key={claim.id}>
+                    <span>{claim.text}</span>
+                    <span className={styles.citations}>
+                      {claim.plies.map((ply) => (
+                        <button
+                          key={ply}
+                          type="button"
+                          className={styles.citation}
+                          onClick={() => onSelectPly(ply)}
+                        >
+                          #{ply + 1}
+                        </button>
+                      ))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {explanation.answer.drill && (
+                <p className={styles.drill}>
+                  <strong>Ejercicio:</strong> {explanation.answer.drill.theme} —{" "}
+                  {explanation.answer.drill.why}
+                </p>
+              )}
+              {!explanation.check.ok && (
+                <p className={styles.warning}>
+                  El coach citó jugadas que no están en el reporte. Revisalo con cuidado.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
       )}
 
       <div className={styles.chat} ref={logRef} role="log" aria-live="polite">
