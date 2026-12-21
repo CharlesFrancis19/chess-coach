@@ -2,20 +2,16 @@ import type { Database } from "../../db/client.js";
 import { SESSION_TTL_MS } from "../../http/cookies.js";
 import { hashToken, newToken } from "../../http/session.js";
 import {
-  createOauthUser,
-  createSession,
+  createSessionAndTrim,
   createUser,
-  deleteOtherSessions,
   deleteSession,
   deleteUserSessions,
-  findOauthAccount,
   findUserByEmail,
   findUserById,
-  linkOauthAccount,
   registerLoginFailure,
   resetLoginFailures,
-  trimSessions,
-  updatePassword,
+  resolveOauthUser,
+  updatePasswordAndRevokeOtherSessions,
 } from "./repository.js";
 import type { GithubProfile } from "./github.js";
 import {
@@ -61,13 +57,12 @@ export async function startSession(
   const csrfToken = newToken();
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
 
-  await createSession(db, {
+  await createSessionAndTrim(db, {
     userId: user.id,
     tokenHash: hashToken(sessionToken),
     expiresAt,
     ...(userAgent ? { userAgent } : {}),
   });
-  await trimSessions(db, user.id);
 
   return { ok: true, user: publicUser(user), sessionToken, csrfToken };
 }
@@ -86,6 +81,10 @@ export async function register(
 
   const passwordHash = await hashPassword(input.password);
   const user = await createUser(db, input.email, passwordHash);
+  if (!user) {
+    return { ok: false, reason: "conflict" };
+  }
+
   return startSession(db, user, userAgent);
 }
 
@@ -125,24 +124,7 @@ export async function loginWithGithub(
   profile: GithubProfile,
   userAgent?: string,
 ): Promise<AuthSuccess> {
-  const linked = await findOauthAccount(db, "github", profile.id);
-
-  if (linked) {
-    const user = await findUserById(db, linked.userId);
-    if (!user) {
-      throw new Error("La cuenta vinculada no existe");
-    }
-    return startSession(db, user, userAgent);
-  }
-
-  const existing = await findUserByEmail(db, profile.email);
-  if (existing) {
-    await linkOauthAccount(db, existing.id, "github", profile.id);
-    return startSession(db, existing, userAgent);
-  }
-
-  const user = await createOauthUser(db, profile.email);
-  await linkOauthAccount(db, user.id, "github", profile.id);
+  const user = await resolveOauthUser(db, "github", profile.id, profile.email);
   return startSession(db, user, userAgent);
 }
 
@@ -160,9 +142,8 @@ export async function changePassword(
     return { ok: false, reason: "invalid" };
   }
 
-  await updatePassword(db, user.id, await hashPassword(input.newPassword));
-  await resetLoginFailures(db, user.id);
-  await deleteOtherSessions(db, user.id, input.sessionId);
+  const passwordHash = await hashPassword(input.newPassword);
+  await updatePasswordAndRevokeOtherSessions(db, user.id, passwordHash, input.sessionId);
   return { ok: true };
 }
 
