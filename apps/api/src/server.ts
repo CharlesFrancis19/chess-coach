@@ -14,12 +14,12 @@ export interface BuildServerOptions {
 
 const DEFAULT_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:8080"];
 
-function parseOrigins(env: NodeJS.ProcessEnv): string[] {
+function parseOrigins(env: NodeJS.ProcessEnv): string[] | true {
   const configured = env.WEB_ORIGIN?.split(",")
     .map((origin) => origin.trim())
     .filter(Boolean);
 
-  return configured && configured.length > 0 ? configured : DEFAULT_ORIGINS;
+  return configured && configured.length > 0 ? configured : true;
 }
 
 export function buildServer(options: BuildServerOptions = {}): FastifyInstance {
