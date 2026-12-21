@@ -1,9 +1,8 @@
 import { Chess } from "chessops/chess";
 import { parseFen } from "chessops/fen";
 
-import { MATE_CP } from "../evaluation/normalize.js";
-import type { PositionEval } from "../model/evaluation.js";
-import { GameError } from "../shared/errors.js";
+import { MATE_CP, type PositionEval } from "../model/index.js";
+import { GameError } from "../shared/index.js";
 
 /**
  * Evaluación determinística de posiciones terminales. El motor no devuelve
