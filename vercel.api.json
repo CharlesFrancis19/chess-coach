@@ -1,26 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "pnpm --filter @hearty22/chess-core build && pnpm --filter @hearty22/chess-contracts build && pnpm --filter @hearty22/chess-api build",
+  "buildCommand": "pnpm --filter @hearty22/chess-core build && pnpm --filter @hearty22/chess-api build",
   "functions": {
-    "api/index.ts": {
+    "api/[...path].ts": {
       "maxDuration": 60
     }
   },
-  "outputDirectory": "public",
-  "routes": [
-    {
-      "src": "/api/(.*)",
-      "dest": "/api/index",
-      "transforms": [
-        {
-          "type": "request.headers",
-          "op": "set",
-          "target": {
-            "key": "x-coach-path"
-          },
-          "args": "$1"
-        }
-      ]
-    }
-  ]
+  "outputDirectory": "public"
 }
