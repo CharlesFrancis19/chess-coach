@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { CitationCheck, CoachAnswer, GameReport } from "@hearty22/chess-core";
 
-import { navigate } from "../../app/router";
+import { navigate } from "../../shared/router";
 import {
   askCoach,
   fetchCoachConfig,
