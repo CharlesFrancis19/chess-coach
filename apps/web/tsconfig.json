@@ -7,7 +7,6 @@
     "noEmit": true,
     "paths": {
       "@hearty22/chess-core": ["../../packages/chess-core/src/index.ts"],
-      "@hearty22/chess-contracts": ["../../packages/contracts/src/index.ts"],
       "@hearty22/chess-engine": ["../../packages/engine/src/index.ts"]
     }
   },
