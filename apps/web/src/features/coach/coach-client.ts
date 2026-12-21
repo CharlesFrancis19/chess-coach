@@ -1,19 +1,42 @@
-import {
-  coachConfigSchema,
-  coachResponseSchema,
-  type CoachConfig,
-  type CoachHistoryEntry,
-  type CoachResponse,
-} from "@hearty22/chess-contracts";
-import type { GameReport } from "@hearty22/chess-core";
+import type { CitationCheck, CoachAnswer, GameReport } from "@hearty22/chess-core";
 
-import { apiFetch, parseResponse } from "../../shared/api";
+export const API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:3001").replace(/\/$/, "");
 
-export type { CoachConfig, CoachHistoryEntry, CoachResponse };
+export interface CoachModel {
+  id: string;
+  label: string;
+  recommended?: boolean;
+}
+
+export interface CoachProvider {
+  id: string;
+  label: string;
+  hint: string;
+  models: CoachModel[];
+  reasoning: string[];
+}
+
+export interface CoachConfig {
+  mode: "env" | "byok";
+  providers: CoachProvider[];
+  limits: { question: number; plies: number; reportPlies: number };
+}
+
+export interface CoachResponse {
+  answer: CoachAnswer;
+  check: CitationCheck;
+  retried: boolean;
+  provider: string;
+  model: string;
+  reasoning: string;
+}
 
 export async function fetchCoachConfig(signal?: AbortSignal): Promise<CoachConfig> {
-  const response = await apiFetch("/api/config", signal ? { signal } : {});
-  return parseResponse(response, coachConfigSchema, "No se pudo leer la configuración del coach");
+  const response = await fetch(`${API_URL}/api/config`, { signal });
+  if (!response.ok) {
+    throw new Error("No se pudo leer la configuración del coach");
+  }
+  return (await response.json()) as CoachConfig;
 }
 
 export async function askCoach(input: {
@@ -24,32 +47,30 @@ export async function askCoach(input: {
   report: GameReport;
   plies: number[];
   question?: string;
-  history?: CoachHistoryEntry[];
   signal?: AbortSignal;
 }): Promise<CoachResponse> {
-  const response = await apiFetch(
-    "/api/coach",
-    {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        ...(input.apiKey ? { "x-coach-key": input.apiKey } : {}),
-      },
-      body: JSON.stringify({
-        provider: input.provider,
-        model: input.model,
-        reasoning: input.reasoning,
-        report: input.report,
-        plies: input.plies,
-        language: "es",
-        ...(input.question ? { question: input.question } : {}),
-        ...(input.history ? { history: input.history } : {}),
-      }),
-      ...(input.signal ? { signal: input.signal } : {}),
+  const response = await fetch(`${API_URL}/api/coach`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      ...(input.apiKey ? { "x-coach-key": input.apiKey } : {}),
     },
-    // Un 401 acá es la key del proveedor que falta, no una sesión vencida.
-    { endSessionOn401: false },
-  );
+    body: JSON.stringify({
+      provider: input.provider,
+      model: input.model,
+      reasoning: input.reasoning,
+      report: input.report,
+      plies: input.plies,
+      language: "es",
+      ...(input.question ? { question: input.question } : {}),
+    }),
+    ...(input.signal ? { signal: input.signal } : {}),
+  });
 
-  return parseResponse(response, coachResponseSchema, "El coach no pudo responder");
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(payload?.error ?? `El coach respondió ${response.status}`);
+  }
+
+  return (await response.json()) as CoachResponse;
 }
