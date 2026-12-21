@@ -45,6 +45,7 @@ vercel deploy --prod --yes --local-config vercel.api.json
 - `vercel.api.json`: build de `chess-core` + `chess-api`, `outputDirectory: public` y `maxDuration: 60` para `api/[...path].ts`.
 - El handler raíz `api/[...path].ts` monta Fastify.
 - Variables: `DATABASE_URL`, `COACH_API_KEY`, `COACH_PROVIDER`, `COACH_MODEL`, `COACH_REASONING`, `WEB_ORIGIN`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_CALLBACK_URL`.
+- `DATABASE_URL` puede venir de Neon/Supabase por el Marketplace de Vercel. Con pooler, `prepare: false` ya está configurado.
 - Antes del primer deploy de auth, aplicar migraciones contra la base de producción: `DATABASE_URL=... pnpm --filter @hearty22/chess-api db:migrate`.
 - `WEB_ORIGIN` debe ser el dominio de la web; sin esa variable no se valida el origen de los métodos unsafe.
 
@@ -55,7 +56,8 @@ vercel link --yes --project chess-coach-web
 vercel deploy --prod --yes --local-config vercel.web.json
 ```
 
-- `vercel.web.json`: build con `VITE_API_URL` fija al dominio de la API, `outputDirectory: apps/web/dist` y caché para `/engine/*`.
+- `vercel.web.json`: build relativo, `outputDirectory: apps/web/dist`, caché para `/engine/*`, headers de seguridad y rewrite de `/api/*` hacia la API. El rewrite hace que las cookies de sesión sean de primer dominio.
+- `GITHUB_CALLBACK_URL` debe apuntar a la web (`https://<web>/api/auth/github/callback`) para que el callback también pase por el proxy y setee cookies first-party.
 - Si cambia el dominio de la API, actualizar `VITE_API_URL` y redeployar.
 
 ### URLs actuales
@@ -83,6 +85,15 @@ curl -I https://<web>/engine/stockfish-19-lite-single.wasm
 ```
 
 La web debe mostrar “MOTOR LISTO” y 64 casillas.
+
+Con base configurada:
+
+```bash
+curl -X POST https://<web>/api/auth/register -H 'content-type: application/json' -d '{"email":"...","password":"..."}'
+# debe devolver 201 y Set-Cookie cc_session/cc_csrf en el dominio de la web
+curl https://<web>/api/health
+# database: ok
+```
 
 ## CI
 
