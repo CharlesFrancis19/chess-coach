@@ -3,13 +3,13 @@ FROM node:22-alpine AS build
 RUN corepack enable
 WORKDIR /repo
 
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY packages ./packages
-COPY apps ./apps
+COPY apps/web ./apps/web
 
 RUN pnpm install --frozen-lockfile
 
-ARG VITE_API_URL=
+ARG VITE_API_URL=http://localhost:3001
 ENV VITE_API_URL=$VITE_API_URL
 RUN pnpm --filter @hearty22/chess-web build
 
