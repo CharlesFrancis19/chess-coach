@@ -23,5 +23,6 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm arch:check
+      - run: pnpm --filter @hearty22/chess-web verify:assets
       - run: pnpm test
       - run: pnpm build
