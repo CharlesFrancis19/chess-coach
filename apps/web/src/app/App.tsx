@@ -24,12 +24,21 @@ import { useEngine } from "../entities/engine/useEngine";
 import { AnalysisPanel } from "../features/analysis/AnalysisPanel";
 import { HistoryPanel } from "../features/history/HistoryPanel";
 import { CoachPanel } from "../features/coach/CoachPanel";
+import { useAuth } from "../features/auth/auth-context";
 import { ReportPanel } from "../features/report/ReportPanel";
 import { BoardPanel } from "../features/play/BoardPanel";
 import { SettingsPanel } from "../features/settings/SettingsPanel";
-import { evalCache, gameRepository, reportRepository, type SavedGame } from "../shared/db";
+import {
+  evalCache,
+  gameRepository,
+  LOCAL_OWNER,
+  reportRepository,
+  type SavedGame,
+} from "../shared/db";
+import { pullGames, pullReport, pushGame, pushReport } from "../shared/games-api";
 import { formatResult } from "../shared/format";
 import { DEFAULT_SETTINGS, getTimeControl, type GameSettings } from "../shared/settings";
+import { navigate } from "./router";
 import styles from "./App.module.css";
 
 type PromotionPiece = "q" | "r" | "b" | "n";
@@ -71,6 +80,8 @@ function statusTextFor(
 
 export function App() {
   const { analyzer, status: engineStatus, error: engineError, retry } = useEngine();
+  const { user, loading: authLoading, logout } = useAuth();
+  const ownerId = user?.id ?? LOCAL_OWNER;
   const [settings, setSettings] = useState<GameSettings>(DEFAULT_SETTINGS);
   const [game, setGame] = useState<GameState>(() => createGame());
   const [clock, setClock] = useState<ClockState | null>(() => {
@@ -101,6 +112,8 @@ export function App() {
     total: number;
   } | null>(null);
   const [reviewPly, setReviewPly] = useState<number | null>(null);
+  const [localCount, setLocalCount] = useState(0);
+  const [importing, setImporting] = useState(false);
 
   const savedRef = useRef<string | null>(null);
   const engineBusy = useRef(false);
@@ -111,15 +124,69 @@ export function App() {
   const engineColor = opposite(settings.playerColor);
 
   useEffect(() => {
-    void gameRepository
-      .list()
-      .then(setHistory)
-      .catch(() => setNotice("No se pudo leer el historial"));
-    void reportRepository
-      .list()
-      .then((entries) => setReportGameIds(new Set(entries.map((entry) => entry.gameId))))
-      .catch(() => undefined);
-  }, []);
+    let active = true;
+
+    const loadLocal = async (): Promise<void> => {
+      const games = await gameRepository.list(ownerId);
+      const local = await gameRepository.list(LOCAL_OWNER, 100);
+      const entries = await reportRepository.list();
+      if (!active) return;
+      setHistory(games);
+      setLocalCount(local.length);
+      setReportGameIds(new Set(entries.map((entry) => entry.gameId)));
+    };
+
+    const sync = async (): Promise<void> => {
+      await loadLocal();
+      if (!user) return;
+
+      try {
+        for (const game of await gameRepository.listUnsynced(user.id)) {
+          await pushGame(game);
+          await gameRepository.markSynced(game.id, new Date().toISOString());
+        }
+
+        const remote = await pullGames();
+        const localReports = await reportRepository.list();
+        const reportIds = new Set(localReports.map((report) => report.gameId));
+
+        for (const entry of remote) {
+          const { hasReport, ...game } = entry;
+          await gameRepository.save({
+            ...game,
+            ownerId: user.id,
+            syncedAt: new Date().toISOString(),
+          });
+          if (hasReport) {
+            reportIds.add(game.id);
+          } else {
+            const localReport = localReports.find((report) => report.gameId === game.id);
+            if (localReport) {
+              await pushReport(game.id, localReport.report).catch(() => undefined);
+              reportIds.add(game.id);
+            }
+          }
+        }
+
+        if (active) {
+          setHistory(await gameRepository.list(user.id));
+          setReportGameIds(reportIds);
+        }
+      } catch {
+        if (active) {
+          setNotice("No se pudo sincronizar. Las partidas quedan guardadas localmente.");
+        }
+      }
+    };
+
+    void sync().catch(() => {
+      if (active) setNotice("No se pudo leer el historial");
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [user, ownerId]);
 
   useFlagWatcher(clock, game.status === "active", (side) => {
     setGame((current) => (current.status === "active" ? flagOnTime(current, side) : current));
@@ -204,14 +271,26 @@ export function App() {
       timeControlId: settings.timeControlId,
       playerColor: settings.playerColor,
       moveCount: game.moves.length,
+      ownerId,
     };
 
-    void gameRepository
-      .save(record)
-      .then(() => gameRepository.list())
-      .then(setHistory)
-      .catch(() => setNotice("No se pudo guardar la partida"));
-  }, [game, gameId, settings, startedAt]);
+    void (async () => {
+      try {
+        await gameRepository.save(record);
+        if (user) {
+          try {
+            await pushGame(record);
+            await gameRepository.markSynced(record.id, new Date().toISOString());
+          } catch {
+            setNotice("Partida guardada localmente. Se sincroniza al volver a entrar.");
+          }
+        }
+        setHistory(await gameRepository.list(ownerId));
+      } catch {
+        setNotice("No se pudo guardar la partida");
+      }
+    })();
+  }, [game, gameId, settings, startedAt, ownerId, user]);
 
   function commitMove(uci: string): boolean {
     try {
@@ -328,6 +407,11 @@ export function App() {
         createdAt: new Date().toISOString(),
       });
       setReportGameIds((current) => new Set(current).add(gameId));
+      if (user) {
+        await pushReport(gameId, next).catch(() => {
+          setNotice("Reporte guardado localmente. Se sincroniza al volver a entrar.");
+        });
+      }
     } catch (cause) {
       if (!controller.signal.aborted) {
         setNotice(cause instanceof Error ? cause.message : "No se pudo analizar la partida");
@@ -340,7 +424,21 @@ export function App() {
   }
 
   async function handleOpenReport(id: string): Promise<void> {
-    const saved = await reportRepository.get(id);
+    let saved = await reportRepository.get(id);
+
+    if (!saved && user) {
+      try {
+        const remote = await pullReport(id);
+        if (remote) {
+          saved = { gameId: id, report: remote, createdAt: new Date().toISOString() };
+          await reportRepository.save(saved);
+          setReportGameIds((current) => new Set(current).add(id));
+        }
+      } catch {
+        // Si falla la red se muestra el aviso de abajo.
+      }
+    }
+
     if (!saved) {
       setNotice("No se encontró el reporte");
       return;
@@ -348,6 +446,46 @@ export function App() {
     setReport(saved.report);
     setReportGameId(id);
     setReviewPly(saved.report.plies.length > 0 ? saved.report.plies.length - 1 : null);
+  }
+
+  async function handleImportLocal(): Promise<void> {
+    if (!user || importing || localCount === 0) {
+      return;
+    }
+
+    setImporting(true);
+    setNotice(null);
+
+    try {
+      const local = await gameRepository.list(LOCAL_OWNER, 100);
+      const reports = await reportRepository.list();
+
+      for (const game of local) {
+        const owned: SavedGame = { ...game, ownerId: user.id };
+        await gameRepository.save(owned);
+        try {
+          await pushGame(owned);
+          await gameRepository.markSynced(owned.id, new Date().toISOString());
+          const localReport = reports.find((report) => report.gameId === owned.id);
+          if (localReport) {
+            await pushReport(owned.id, localReport.report);
+          }
+        } catch {
+          // Queda sin syncedAt para el próximo intento.
+        }
+      }
+
+      setLocalCount(0);
+      setHistory(await gameRepository.list(user.id));
+      setNotice("Partidas locales importadas a tu cuenta.");
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  async function handleLogout(): Promise<void> {
+    await logout();
+    navigate("/");
   }
 
   function handleExitReview(): void {
@@ -379,13 +517,38 @@ export function App() {
           <p className={styles.kicker}>Chess Coach</p>
           <h1 className={styles.title}>Análisis con evidencia</h1>
         </div>
-        <div className={styles.engine}>
-          <span className={`${styles.badge} ${styles[engineStatus]}`}>{engineLabel}</span>
-          {engineError && (
-            <button type="button" className={styles.retry} onClick={retry}>
-              Reintentar
-            </button>
-          )}
+        <div className={styles.headerRight}>
+          <div className={styles.engine}>
+            <span className={`${styles.badge} ${styles[engineStatus]}`}>{engineLabel}</span>
+            {engineError && (
+              <button type="button" className={styles.retry} onClick={retry}>
+                Reintentar
+              </button>
+            )}
+          </div>
+          {!authLoading &&
+            (user ? (
+              <div className={styles.account}>
+                <span className={styles.email} title={user.email}>
+                  {user.email}
+                </span>
+                <button
+                  type="button"
+                  className={styles.accountButton}
+                  onClick={() => void handleLogout()}
+                >
+                  Salir
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className={styles.accountButton}
+                onClick={() => navigate("/login")}
+              >
+                Entrar
+              </button>
+            ))}
         </div>
       </header>
 
@@ -485,6 +648,9 @@ export function App() {
           <HistoryPanel
             games={history}
             reportGameIds={reportGameIds}
+            localCount={user ? localCount : 0}
+            importing={importing}
+            onImportLocal={() => void handleImportLocal()}
             onOpenReport={(id) => void handleOpenReport(id)}
           />
         </aside>
@@ -492,7 +658,10 @@ export function App() {
 
       <footer className={styles.footer}>
         <span>Stockfish 19 · lite single-threaded · GPL-3.0</span>
-        <span>Datos locales en IndexedDB. Nada se envía a un servidor.</span>
+        <span>
+          Partidas locales en IndexedDB; con cuenta también en el servidor. La API key nunca sale de
+          tu navegador salvo hacia el proveedor elegido.
+        </span>
       </footer>
     </div>
   );
