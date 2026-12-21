@@ -15,8 +15,7 @@ Reglas obligatorias:
   "drill": { "theme": string, "why": string }
 }
 6. Escribí en español rioplatense, claro y directo, sin vueltas.
-7. "drill" es opcional; si lo incluís, el tema debe relacionarse con la debilidad observada.
-8. Si hay "history", usalo solo para mantener continuidad. No inventes datos nuevos: todo lo que afirmes debe seguir saliendo de la evidencia actual.`;
+7. "drill" es opcional; si lo incluís, el tema debe relacionarse con la debilidad observada.`;
 
 const SYSTEM_EN = `You are a chess coach. You receive evidence computed by Stockfish and explain it.
 
@@ -32,8 +31,7 @@ Hard rules:
   "drill": { "theme": string, "why": string }
 }
 6. Write in plain, direct English.
-7. "drill" is optional; if included, its theme must relate to the observed weakness.
-8. If "history" is present, use it only for continuity. Do not invent new data: every claim must still come from the current evidence.`;
+7. "drill" is optional; if included, its theme must relate to the observed weakness.`;
 
 export function buildCoachPrompt(input: BuildEvidenceInput): CoachPrompt {
   const evidence = buildEvidence(input);
