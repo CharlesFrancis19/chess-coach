@@ -1,12 +1,19 @@
-import {
-  coachSettingsSchema,
-  DEFAULT_COACH_SETTINGS,
-  type CoachSettings,
-} from "@hearty22/chess-contracts";
 import { eq } from "drizzle-orm";
 
 import type { Database } from "../../db/client.js";
 import { userSettings } from "../../db/schema.js";
+
+export interface CoachSettings {
+  provider: string;
+  model: string;
+  reasoning: string;
+}
+
+export const DEFAULT_COACH_SETTINGS: CoachSettings = {
+  provider: "deepseek",
+  model: "deepseek-v4-flash",
+  reasoning: "medium",
+};
 
 export async function getSettings(db: Database, userId: string): Promise<CoachSettings> {
   const [row] = await db
@@ -19,12 +26,7 @@ export async function getSettings(db: Database, userId: string): Promise<CoachSe
     .where(eq(userSettings.userId, userId))
     .limit(1);
 
-  if (!row) {
-    return { ...DEFAULT_COACH_SETTINGS };
-  }
-
-  const parsed = coachSettingsSchema.safeParse(row);
-  return parsed.success ? parsed.data : { ...DEFAULT_COACH_SETTINGS };
+  return row ?? DEFAULT_COACH_SETTINGS;
 }
 
 export async function saveSettings(
@@ -45,5 +47,5 @@ export async function saveSettings(
       reasoning: userSettings.reasoning,
     });
 
-  return coachSettingsSchema.parse(row ?? settings);
+  return row ?? settings;
 }
