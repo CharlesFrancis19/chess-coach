@@ -16,8 +16,12 @@
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",
     "build": "pnpm -r build",
-    "arch:check": "depcruise packages --config .dependency-cruiser.cjs",
-    "arch:report": "depcruise packages --config .dependency-cruiser.cjs --output-type text"
+    "arch:check": "depcruise packages apps --config .dependency-cruiser.cjs",
+    "arch:report": "depcruise packages --config .dependency-cruiser.cjs --output-type text",
+    "dev": "pnpm --filter @hearty22/chess-web dev",
+    "dev:web": "pnpm --filter @hearty22/chess-web dev",
+    "preview": "pnpm --filter @hearty22/chess-web preview",
+    "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm arch:check && pnpm --filter @hearty22/chess-web verify:assets && pnpm test && pnpm build"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
