@@ -1,6 +1,6 @@
 import type { CitationCheck, CoachAnswer, GameReport } from "@hearty22/chess-core";
 
-export const API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:3001").replace(/\/$/, "");
+import { apiFetch } from "../../shared/api";
 
 export interface CoachModel {
   id: string;
@@ -32,7 +32,7 @@ export interface CoachResponse {
 }
 
 export async function fetchCoachConfig(signal?: AbortSignal): Promise<CoachConfig> {
-  const response = await fetch(`${API_URL}/api/config`, { signal });
+  const response = await apiFetch("/api/config", { signal });
   if (!response.ok) {
     throw new Error("No se pudo leer la configuración del coach");
   }
@@ -49,7 +49,7 @@ export async function askCoach(input: {
   question?: string;
   signal?: AbortSignal;
 }): Promise<CoachResponse> {
-  const response = await fetch(`${API_URL}/api/coach`, {
+  const response = await apiFetch("/api/coach", {
     method: "POST",
     headers: {
       "content-type": "application/json",
