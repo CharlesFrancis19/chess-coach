@@ -1,6 +1,6 @@
 import { accuracyFromWinLoss, winLoss } from "../evaluation/index.js";
 import type { Color } from "../model/index.js";
-import { round } from "../shared/math.js";
+import { round } from "../shared/index.js";
 import type { AccuracyMetrics, PlyAnalysis } from "./types.js";
 
 /** Precisión y pérdida media por color, a partir de las jugadas ya evaluadas. */
