@@ -2,10 +2,9 @@ import { timingSafeEqual } from "node:crypto";
 
 import type { FastifyRequest } from "fastify";
 
-import type { AppConfig } from "../config.js";
 import { CSRF_COOKIE } from "./cookies.js";
 
-export function safeEqualStrings(left: string, right: string): boolean {
+function safeEqual(left: string, right: string): boolean {
   const a = Buffer.from(left);
   const b = Buffer.from(right);
   return a.length === b.length && timingSafeEqual(a, b);
@@ -23,28 +22,26 @@ export function hasValidCsrfToken(request: FastifyRequest): boolean {
     return false;
   }
 
-  return safeEqualStrings(cookie, header);
+  return safeEqual(cookie, header);
 }
 
 /**
- * Con orígenes configurados, el header Origin debe pertenecer a la lista.
- * En producción, si no hay orígenes configurados, falla cerrado y rechaza
- * cualquier request con Origin de navegador. Las requests sin Origin (curl,
- * scripts) siguen protegidas por la cookie CSRF y SameSite.
+ * Con `WEB_ORIGIN` definido, los métodos unsafe deben venir de un origen
+ * permitido. Sin la variable (demo/self-host simple) no se restringe.
  */
-export function isAllowedOrigin(
-  request: FastifyRequest,
-  config: Pick<AppConfig, "webOrigins" | "isProduction">,
-): boolean {
-  const origin = request.headers.origin;
+export function isAllowedOrigin(request: FastifyRequest, env: NodeJS.ProcessEnv): boolean {
+  const configured = env.WEB_ORIGIN?.split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
 
-  if (config.webOrigins.length === 0) {
-    return config.isProduction ? origin === undefined : true;
+  if (!configured || configured.length === 0) {
+    return true;
   }
 
+  const origin = request.headers.origin;
   if (!origin) {
     return true;
   }
 
-  return config.webOrigins.includes(origin);
+  return configured.includes(origin);
 }
