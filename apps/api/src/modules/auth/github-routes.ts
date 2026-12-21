@@ -1,17 +1,15 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 
-import type { AppConfig } from "../../config.js";
 import type { Database } from "../../db/client.js";
 import { setCsrfCookie, setSessionCookie } from "../../http/cookies.js";
-import { safeEqualStrings } from "../../http/csrf.js";
-import { HttpError } from "../../http/errors.js";
-import { assertAllowedOrigin, requireDatabase } from "../../http/guards.js";
+import { isAllowedOrigin, safeEqualStrings } from "../../http/csrf.js";
 import { newToken } from "../../http/session.js";
-import { createGithubClient, githubAuthorizeUrl, type GithubClient } from "./github.js";
+import { createGithubClient, githubAuthorizeUrl, readGithubConfig } from "./github.js";
+import type { GithubClient } from "./github.js";
 import { loginWithGithub } from "./service.js";
 
 export interface GithubRoutesOptions {
-  config: AppConfig;
+  env: NodeJS.ProcessEnv;
   db?: Database;
   github?: GithubClient;
 }
@@ -19,8 +17,9 @@ export interface GithubRoutesOptions {
 const STATE_COOKIE = "cc_oauth_state";
 const STATE_PATH = "/api/auth/github";
 
-function webOrigin(config: AppConfig): string {
-  return config.webOrigins[0] ?? "http://localhost:5173";
+function webOrigin(env: NodeJS.ProcessEnv): string {
+  const configured = env.WEB_ORIGIN?.split(",")[0]?.trim();
+  return configured && configured.length > 0 ? configured : "http://localhost:5173";
 }
 
 function stateCookie(request: FastifyRequest) {
@@ -32,29 +31,31 @@ function stateCookie(request: FastifyRequest) {
   };
 }
 
-function fail(reply: FastifyReply, config: AppConfig, reason: string) {
-  return reply.redirect(`${webOrigin(config)}/login?error=${reason}`, 302);
+function fail(reply: FastifyReply, env: NodeJS.ProcessEnv, reason: string) {
+  return reply.redirect(`${webOrigin(env)}/login?error=${reason}`, 302);
 }
 
 export const githubRoutes: FastifyPluginAsync<GithubRoutesOptions> = async (app, options) => {
-  const { config } = options;
-  const githubConfig = config.github;
-  const client = options.github ?? (githubConfig ? createGithubClient(githubConfig) : null);
+  const { db, env } = options;
+  const config = readGithubConfig(env);
+  const client = options.github ?? (config ? createGithubClient(config) : null);
 
   app.get(
     "/api/auth/github",
     { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      assertAllowedOrigin(request, config);
+      if (isAllowedOrigin(request, env) === false) {
+        return reply.code(403).send({ error: "Origen no permitido" });
+      }
 
-      if (!githubConfig || !client) {
-        throw new HttpError(503, "GitHub OAuth no está configurado");
+      if (!config || !client) {
+        return reply.code(503).send({ error: "GitHub OAuth no está configurado" });
       }
 
       const state = newToken();
       reply.setCookie(STATE_COOKIE, state, { ...stateCookie(request), maxAge: 600 });
 
-      return reply.redirect(githubAuthorizeUrl(githubConfig, state), 302);
+      return reply.redirect(githubAuthorizeUrl(config, state), 302);
     },
   );
 
@@ -62,9 +63,11 @@ export const githubRoutes: FastifyPluginAsync<GithubRoutesOptions> = async (app,
     "/api/auth/github/callback",
     { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      const db = requireDatabase(options.db, "La autenticación no está configurada");
+      if (!db) {
+        return reply.code(503).send({ error: "La autenticación no está configurada" });
+      }
       if (!client) {
-        throw new HttpError(503, "GitHub OAuth no está configurado");
+        return reply.code(503).send({ error: "GitHub OAuth no está configurado" });
       }
 
       const query = request.query as { code?: string; state?: string };
@@ -77,7 +80,7 @@ export const githubRoutes: FastifyPluginAsync<GithubRoutesOptions> = async (app,
         !cookieState ||
         !safeEqualStrings(query.state, cookieState)
       ) {
-        return fail(reply, config, "state");
+        return fail(reply, env, "state");
       }
 
       try {
@@ -87,10 +90,10 @@ export const githubRoutes: FastifyPluginAsync<GithubRoutesOptions> = async (app,
 
         setSessionCookie(request, reply, result.sessionToken);
         setCsrfCookie(request, reply, result.csrfToken);
-        return reply.redirect(`${webOrigin(config)}/`, 302);
+        return reply.redirect(`${webOrigin(env)}/`, 302);
       } catch (cause) {
         request.log.error({ err: cause }, "github oauth failed");
-        return fail(reply, config, "github");
+        return fail(reply, env, "github");
       }
     },
   );
