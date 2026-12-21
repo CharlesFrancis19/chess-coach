@@ -203,6 +203,24 @@ export class DexieReportRepository implements ReportRepository {
   }
 }
 
+export class MemoryReportRepository implements ReportRepository {
+  private readonly entries = new Map<string, SavedReport>();
+
+  async save(entry: SavedReport): Promise<void> {
+    this.entries.set(entry.gameId, entry);
+  }
+
+  async get(gameId: string): Promise<SavedReport | null> {
+    return this.entries.get(gameId) ?? null;
+  }
+
+  async list(): Promise<SavedReport[]> {
+    return [...this.entries.values()].sort((left, right) =>
+      right.createdAt.localeCompare(left.createdAt),
+    );
+  }
+}
+
 export class DexieSecretRepository implements SecretRepository {
   constructor(private readonly database: ChessCoachDatabase = db) {}
 
