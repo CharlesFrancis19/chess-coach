@@ -2,18 +2,18 @@ import type { Database } from "../../db/client.js";
 import { SESSION_TTL_MS } from "../../http/cookies.js";
 import { hashToken, newToken } from "../../http/session.js";
 import {
-  createSessionAndTrim,
+  createSession,
   createUser,
+  deleteOtherSessions,
   deleteSession,
   deleteUserSessions,
   findUserByEmail,
   findUserById,
   registerLoginFailure,
   resetLoginFailures,
-  resolveOauthUser,
-  updatePasswordAndRevokeOtherSessions,
+  trimSessions,
+  updatePassword,
 } from "./repository.js";
-import type { GithubProfile } from "./github.js";
 import {
   hashPassword,
   LOCKOUT_MS,
@@ -48,7 +48,7 @@ function publicUser(user: { id: string; email: string; createdAt: Date }): Publi
   return { id: user.id, email: user.email, createdAt: user.createdAt.toISOString() };
 }
 
-export async function startSession(
+async function issueSession(
   db: Database,
   user: { id: string; email: string; createdAt: Date },
   userAgent?: string,
@@ -57,12 +57,13 @@ export async function startSession(
   const csrfToken = newToken();
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
 
-  await createSessionAndTrim(db, {
+  await createSession(db, {
     userId: user.id,
     tokenHash: hashToken(sessionToken),
     expiresAt,
     ...(userAgent ? { userAgent } : {}),
   });
+  await trimSessions(db, user.id);
 
   return { ok: true, user: publicUser(user), sessionToken, csrfToken };
 }
@@ -81,11 +82,7 @@ export async function register(
 
   const passwordHash = await hashPassword(input.password);
   const user = await createUser(db, input.email, passwordHash);
-  if (!user) {
-    return { ok: false, reason: "conflict" };
-  }
-
-  return startSession(db, user, userAgent);
+  return issueSession(db, user, userAgent);
 }
 
 export async function login(
@@ -116,16 +113,7 @@ export async function login(
   }
 
   await resetLoginFailures(db, user.id);
-  return startSession(db, user, userAgent);
-}
-
-export async function loginWithGithub(
-  db: Database,
-  profile: GithubProfile,
-  userAgent?: string,
-): Promise<AuthSuccess> {
-  const user = await resolveOauthUser(db, "github", profile.id, profile.email);
-  return startSession(db, user, userAgent);
+  return issueSession(db, user, userAgent);
 }
 
 export async function changePassword(
@@ -142,8 +130,9 @@ export async function changePassword(
     return { ok: false, reason: "invalid" };
   }
 
-  const passwordHash = await hashPassword(input.newPassword);
-  await updatePasswordAndRevokeOtherSessions(db, user.id, passwordHash, input.sessionId);
+  await updatePassword(db, user.id, await hashPassword(input.newPassword));
+  await resetLoginFailures(db, user.id);
+  await deleteOtherSessions(db, user.id, input.sessionId);
   return { ok: true };
 }
 
