@@ -2,15 +2,19 @@
 
 ## API key del usuario
 
-- Se guarda en IndexedDB del navegador, tabla `secrets`, clave `coach.key`.
+- Vive solo en memoria, en un contexto de React, mientras la pestaña está abierta.
+- No se escribe en IndexedDB, localStorage ni sessionStorage.
+- Hay un mapa `provider → key` en memoria: cambiar de proveedor no mezcla keys.
+- Al recargar, cerrar la pestaña o cerrar sesión se pierde.
 - Viaja en el header `x-coach-key` de cada consulta al coach.
 - Nunca se envía en el body ni en la URL.
 - La API no la persiste. Fastify la redacta de los logs (`redact` sobre `req.headers`).
 - En modo `env` (self-host), la key vive en `.env` y la web no la pide.
+- Dexie v4 borra la antigua clave `coach.key` de instalaciones anteriores.
 
-### Por qué no se guarda en el servidor
+### Por qué no se guarda
 
-Guardar keys de terceros implica cifrarlas en reposo, administrar una master key, rotarla y asumir el impacto de una brecha. Con la key en el navegador, una brecha en la base no expone secretos de usuarios. La contrapartida es que el usuario debe volver a pegarla si borra el navegador.
+Guardar keys de terceros en IndexedDB deja el secreto en reposo y amplía la ventana de exposición ante XSS. En memoria, el riesgo queda acotado a la pestaña abierta y a DevTools. La contrapartida es que el usuario debe volver a pegarla en cada sesión.
 
 ## Cuentas y sesiones
 
