@@ -1,3 +1,8 @@
+import {
+  coachSettingsSchema,
+  DEFAULT_COACH_SETTINGS,
+  type CoachSettings,
+} from "@hearty22/chess-contracts";
 import { useEffect, useState } from "react";
 
 import { useAuth } from "../auth/auth-context";
@@ -10,11 +15,7 @@ const KEYS = {
   reasoning: "coach.reasoning",
 } as const;
 
-export const DEFAULT_COACH_SETTINGS = {
-  provider: "deepseek",
-  model: "deepseek-v4-flash",
-  reasoning: "medium",
-} as const;
+export { DEFAULT_COACH_SETTINGS };
 
 export interface CoachSettingsValue {
   provider: string;
@@ -23,6 +24,15 @@ export interface CoachSettingsValue {
   setProvider: (value: string) => void;
   setModel: (value: string) => void;
   setReasoning: (value: string) => void;
+}
+
+function parseSettings(input: {
+  provider: string;
+  model: string;
+  reasoning: string;
+}): CoachSettings | null {
+  const parsed = coachSettingsSchema.safeParse(input);
+  return parsed.success ? parsed.data : null;
 }
 
 /**
@@ -48,9 +58,16 @@ export function useCoachSettings(): CoachSettingsValue {
       ]);
       if (!active) return;
 
-      if (storedProvider) setProvider(storedProvider);
-      if (storedModel) setModel(storedModel);
-      if (storedReasoning) setReasoning(storedReasoning);
+      const stored = parseSettings({
+        provider: storedProvider ?? DEFAULT_COACH_SETTINGS.provider,
+        model: storedModel ?? DEFAULT_COACH_SETTINGS.model,
+        reasoning: storedReasoning ?? DEFAULT_COACH_SETTINGS.reasoning,
+      });
+      if (stored) {
+        setProvider(stored.provider);
+        setModel(stored.model);
+        setReasoning(stored.reasoning);
+      }
 
       if (user) {
         const remote = await pullSettings().catch(() => null);
@@ -74,16 +91,21 @@ export function useCoachSettings(): CoachSettingsValue {
       return;
     }
 
-    void secretRepository.set(KEYS.provider, provider);
-    void secretRepository.set(KEYS.model, model);
-    void secretRepository.set(KEYS.reasoning, reasoning);
+    const current = parseSettings({ provider, model, reasoning });
+    if (!current) {
+      return;
+    }
+
+    void secretRepository.set(KEYS.provider, current.provider);
+    void secretRepository.set(KEYS.model, current.model);
+    void secretRepository.set(KEYS.reasoning, current.reasoning);
 
     if (!user) {
       return;
     }
 
     const timer = setTimeout(() => {
-      void pushSettings({ provider, model, reasoning }).catch(() => undefined);
+      void pushSettings(current).catch(() => undefined);
     }, 600);
 
     return () => clearTimeout(timer);
