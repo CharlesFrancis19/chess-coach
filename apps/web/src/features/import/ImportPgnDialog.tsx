@@ -86,19 +86,13 @@ export function ImportPgnDialog({ open, onClose, onImport }: ImportPgnDialogProp
   }
 
   return (
-    // A click on the backdrop closes the dialog; the Close button is the keyboard path.
-    <div
-      className={styles.overlay}
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
+    <div className={styles.overlay} role="presentation" onMouseDown={onClose}>
       <section
         className={styles.card}
         role="dialog"
         aria-modal="true"
         aria-labelledby="import-title"
+        onMouseDown={(event) => event.stopPropagation()}
       >
         <header className={styles.header}>
           <div>
