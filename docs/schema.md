@@ -106,6 +106,7 @@ Base del servidor (Drizzle + postgres-js). Migraciones en `apps/api/drizzle/`.
 - `reports.report` es el `GameReport` completo.
 - La API key no se guarda en Postgres.
 - `games.id` lo genera el cliente para que la sincronización sea idempotente.
+- Las partidas importadas usan `levelId = "imported"` y `timeControlId = "imported"`; no requieren tablas nuevas.
 - Topes: PGN 50 KB, 400 plies por reporte, 50 partidas por listado.
 
 ```bash
