@@ -1,10 +1,11 @@
 import { sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
+import type { AppConfig } from "../../config.js";
 import type { Database } from "../../db/client.js";
 
 export interface HealthRoutesOptions {
-  env: NodeJS.ProcessEnv;
+  config: AppConfig;
   db?: Database;
 }
 
@@ -25,7 +26,7 @@ export const healthRoutes: FastifyPluginAsync<HealthRoutesOptions> = async (app,
       status: database === "error" ? "degraded" : "ok",
       service: "chess-coach-api",
       coach: {
-        mode: options.env.COACH_API_KEY ? "env" : "byok",
+        mode: options.config.coach.mode,
       },
       database,
     };
