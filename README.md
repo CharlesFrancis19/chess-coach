@@ -68,6 +68,27 @@ pnpm test
 pnpm build
 ```
 
+## Coach
+
+La web puede usar la API del coach de dos formas:
+
+- **BYOK (por defecto):** pegás tu API key en el panel del coach. Queda en IndexedDB, viaja en el header `x-coach-key` y nunca se guarda en el servidor.
+- **Self-host:** ponés `COACH_API_KEY` en el `.env` y la API usa esa clave.
+
+Proveedores: DeepSeek, OpenAI, Anthropic y Google. El modelo se puede editar porque los IDs cambian.
+
+## Docker
+
+```bash
+cp .env.example .env
+pnpm docker:up
+```
+
+- Web: http://localhost:8080
+- API: http://localhost:3001/api/health
+
+Sin `COACH_API_KEY` en `.env`, la web pide la key en el panel (modo BYOK).
+
 ## Documentación
 
 - [`docs/00-objetivo.md`](docs/00-objetivo.md) — objetivo, problema y criterios de éxito.
