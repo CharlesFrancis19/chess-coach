@@ -7,5 +7,4 @@ coverage
 .vercel
 *.log
 .DS_Store
-.env*
-local-notes/
+public/engine
