@@ -1,4 +1,3 @@
-import type { CoachHistoryEntry, ProviderId, Reasoning } from "@hearty22/chess-contracts";
 import {
   buildCoachPrompt,
   validateCitations,
@@ -13,11 +12,10 @@ export interface CoachServiceInput {
   report: GameReport;
   plies: number[];
   question?: string;
-  history?: CoachHistoryEntry[];
   language: "es" | "en";
-  provider: ProviderId;
+  provider: "deepseek" | "openai" | "anthropic" | "google";
   model: string;
-  reasoning: Reasoning;
+  reasoning: "low" | "medium" | "high";
   apiKey: string;
   generate: CoachGenerator;
 }
@@ -38,7 +36,6 @@ export async function runCoach(input: CoachServiceInput): Promise<CoachServiceRe
     plies: input.plies,
     language: input.language,
     ...(input.question ? { question: input.question } : {}),
-    ...(input.history ? { history: input.history } : {}),
   });
 
   const base = {
