@@ -1,7 +1,10 @@
-import { MATE_CP, type Color, type PositionEval } from "../model/index.js";
+import type { Color, PositionEval } from "../model/index.js";
 
-export { MATE_CP };
-
+/**
+ * Los mates se codifican como un valor de centipeones grande y decreciente
+ * con la distancia, para que sigan siendo comparables entre posiciones.
+ */
+export const MATE_CP = 10000;
 const MAX_MATE_DISTANCE = 100;
 
 /** Convierte "mate en N" (positivo si el lado que mueve da mate) a centipeones. */
