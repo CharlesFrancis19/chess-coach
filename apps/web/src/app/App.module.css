@@ -102,11 +102,75 @@
   gap: 1rem;
 }
 
+.resultRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
 .resultLine {
   font-family: var(--font-mono);
   font-size: 0.7rem;
   color: var(--muted);
+}
+
+.reviewExit {
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 0.72rem;
+  text-decoration: underline;
+}
+
+.analyzeBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+
+.progress {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+
+.analyzeButton {
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--paper);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.analyzeButton:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.cancelAnalysis {
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 0.75rem;
+  color: var(--ink);
+}
+
+.reviewHint {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
   text-align: center;
+  color: var(--accent);
 }
 
 .footer {
