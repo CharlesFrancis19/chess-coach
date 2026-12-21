@@ -58,7 +58,7 @@ apps/api              Fastify: coach multi-proveedor.
 | `COACH_REASONING` | `medium`            | `low`, `medium` o `high`         |
 | `COACH_API_KEY`   | vacío               | Si existe, la API usa modo `env` |
 
-Sin `COACH_API_KEY`, la web pide la key al usuario y la guarda en IndexedDB.
+Sin `COACH_API_KEY`, la web pide la key al usuario y la mantiene solo en memoria durante la sesión. No se persiste en IndexedDB, localStorage ni sessionStorage.
 
 ## Docker
 
@@ -90,7 +90,7 @@ Detalle en [`docs/deploy.md`](docs/deploy.md).
 
 ## Tests
 
-185 tests: 105 de `chess-core`, 32 de `engine`, 10 de `web` y 38 de `api`. Los tests de base de datos y auth corren solo si `DATABASE_URL` está definida (en CI siempre lo está).
+188 tests: 105 de `chess-core`, 32 de `engine`, 13 de `web` y 38 de `api`. Los tests de base de datos y auth corren solo si `DATABASE_URL` está definida (en CI siempre lo está).
 
 ## Licencia
 
