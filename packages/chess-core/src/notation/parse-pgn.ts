@@ -4,8 +4,8 @@ import { makeFen } from "chessops/fen";
 import { makeUci } from "chessops/util";
 import type { Position } from "chessops/chess";
 
-import type { Color, GameMeta, Ply } from "../model/chess.js";
-import { PgnError } from "../shared/errors.js";
+import type { Color, GameMeta, Ply } from "../model/index.js";
+import { PgnError } from "../shared/index.js";
 import { nonPawnMaterial, phaseFor, type PhaseConfig } from "./phase.js";
 
 export interface ParsedGame {
