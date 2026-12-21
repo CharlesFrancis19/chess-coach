@@ -1,16 +1,12 @@
-import { coachRequestSchema, coachResponseSchema } from "@hearty22/chess-contracts";
-import { DomainError } from "@hearty22/chess-core";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 
-import type { AppConfig } from "../../config.js";
-import { HttpError } from "../../http/errors.js";
-import { parseInput } from "../../http/validation.js";
-import type { ProviderId, Reasoning } from "../../providers/registry.js";
-import type { CoachGenerator } from "./generate.js";
+import { coachRequestSchema } from "./schema.js";
 import { runCoach } from "./service.js";
+import type { CoachGenerator } from "./generate.js";
+import type { ProviderId, Reasoning } from "../../providers/registry.js";
 
 export interface CoachRoutesOptions {
-  config: AppConfig;
+  env: NodeJS.ProcessEnv;
   generate: CoachGenerator;
 }
 
@@ -23,32 +19,41 @@ function headerValue(request: FastifyRequest, name: string): string | undefined 
 }
 
 export const coachRoutes: FastifyPluginAsync<CoachRoutesOptions> = async (app, options) => {
-  const { config } = options;
-
   app.post("/api/coach", async (request, reply) => {
-    const body = parseInput(coachRequestSchema, request.body, "Solicitud inválida");
+    const parsed = coachRequestSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({
+        error: "Solicitud inválida",
+        issues: parsed.error.issues.map((issue) => issue.message),
+      });
+    }
 
-    let provider: ProviderId;
-    let model: string;
-    let reasoning: Reasoning;
+    const body = parsed.data;
+    const envMode = Boolean(options.env.COACH_API_KEY);
+
+    let provider = body.provider as ProviderId;
+    let model = body.model;
+    let reasoning = body.reasoning as Reasoning;
     let apiKey: string;
 
-    if (config.coach.mode === "env") {
-      provider = config.coach.provider;
-      model = config.coach.model ?? (provider === "deepseek" ? "deepseek-v4-flash" : body.model);
-      reasoning = config.coach.reasoning;
-      apiKey = config.coach.apiKey ?? "";
+    if (envMode) {
+      provider = (options.env.COACH_PROVIDER as ProviderId | undefined) ?? "deepseek";
+      model =
+        options.env.COACH_MODEL ?? (provider === "deepseek" ? "deepseek-v4-flash" : body.model);
+      reasoning = (options.env.COACH_REASONING as Reasoning | undefined) ?? "medium";
+      apiKey = options.env.COACH_API_KEY ?? "";
 
       if (body.provider !== provider) {
-        throw new HttpError(400, `El servidor está configurado para ${provider}`);
+        return reply.status(400).send({
+          error: `El servidor está configurado para ${provider}`,
+        });
       }
     } else {
-      provider = body.provider;
-      model = body.model;
-      reasoning = body.reasoning;
       apiKey = headerValue(request, "x-coach-key") ?? "";
       if (apiKey.length < 10) {
-        throw new HttpError(401, "Falta la API key. Enviá el header x-coach-key.");
+        return reply.status(401).send({
+          error: "Falta la API key. Enviá el header x-coach-key.",
+        });
       }
     }
 
@@ -57,7 +62,6 @@ export const coachRoutes: FastifyPluginAsync<CoachRoutesOptions> = async (app, o
         report: body.report,
         plies: body.plies,
         ...(body.question ? { question: body.question } : {}),
-        ...(body.history ? { history: body.history } : {}),
         language: body.language,
         provider,
         model,
@@ -66,20 +70,17 @@ export const coachRoutes: FastifyPluginAsync<CoachRoutesOptions> = async (app, o
         generate: options.generate,
       });
 
-      return reply.send(
-        coachResponseSchema.parse({
-          ...result,
-          provider,
-          model,
-          reasoning,
-        }),
-      );
+      return reply.send({
+        ...result,
+        provider,
+        model,
+        reasoning,
+      });
     } catch (cause) {
-      if (cause instanceof DomainError) {
-        throw new HttpError(400, cause.message);
-      }
       request.log.error({ err: cause }, "coach generation failed");
-      throw new HttpError(502, "El proveedor no pudo responder. Revisá la key y el modelo.");
+      return reply.status(502).send({
+        error: "El proveedor no pudo responder. Revisá la key y el modelo.",
+      });
     }
   });
 };
