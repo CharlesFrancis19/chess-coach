@@ -22,11 +22,9 @@ import {
   reportRepository,
   type SavedGame,
 } from "../../shared/db";
-import { pullReport, pushGame, pushReport } from "../../shared/games-api";
-import { useGameLibrary } from "./use-game-library";
+import { pullGames, pullReport, pushGame, pushReport } from "../../shared/games-api";
 import { AnalysisBoard } from "./AnalysisBoard";
 import { EvalBar } from "./EvalBar";
-import { downloadPgn } from "./pgn-download";
 import { LibraryRail } from "./LibraryRail";
 import { MoveTable } from "./MoveTable";
 import { ReportSummary } from "./ReportSummary";
@@ -75,18 +73,13 @@ export function AnalyzeView({
 }: AnalyzeViewProps) {
   const { user } = useAuth();
   const ownerId = user?.id ?? LOCAL_OWNER;
-  const {
-    history,
-    reportIds,
-    localCount,
-    notice,
-    setNotice,
-    setReportIds,
-    importing,
-    refresh,
-    importLocal,
-  } = useGameLibrary();
+
+  const [history, setHistory] = useState<SavedGame[]>([]);
+  const [reportIds, setReportIds] = useState<Set<string>>(() => new Set());
+  const [localCount, setLocalCount] = useState(0);
+  const [importing, setImporting] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const [game, setGame] = useState<GameState | null>(null);
   const [gameId, setGameId] = useState<string | null>(null);
@@ -94,7 +87,6 @@ export function AnalyzeView({
   const [players, setPlayers] = useState<{ white?: string; black?: string }>({});
   const [finishedAt, setFinishedAt] = useState<string | null>(null);
   const [playerColor, setPlayerColor] = useState<Color>("white");
-  const [orientation, setOrientation] = useState<Color>("white");
   const [source, setSource] = useState<"played" | "imported">("imported");
   const [report, setReport] = useState<GameReport | null>(null);
   const [selectedPly, setSelectedPly] = useState<number | null>(null);
@@ -109,6 +101,83 @@ export function AnalyzeView({
   const analysisAbort = useRef<AbortController | null>(null);
   const lastImportSignal = useRef(0);
   const lastOpenGame = useRef(0);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadLocal = async (): Promise<void> => {
+      const games = await gameRepository.list(ownerId, 100);
+      const reports = await reportRepository.list();
+      const locals = await gameRepository.list(LOCAL_OWNER, 100);
+      if (cancelled) return;
+      setHistory(games);
+      setReportIds(new Set(reports.map((entry) => entry.gameId)));
+      setLocalCount(locals.length);
+    };
+
+    const sync = async (): Promise<void> => {
+      await loadLocal();
+      if (!user) return;
+
+      try {
+        for (const pending of await gameRepository.listUnsynced(user.id)) {
+          await pushGame(pending);
+          await gameRepository.markSynced(pending.id, new Date().toISOString());
+        }
+
+        const remote = await pullGames();
+        const localReports = await reportRepository.list();
+        const nextReportIds = new Set(localReports.map((entry) => entry.gameId));
+
+        for (const entry of remote) {
+          const { hasReport, ...stored } = entry;
+          await gameRepository.save({
+            ...stored,
+            ownerId: user.id,
+            syncedAt: new Date().toISOString(),
+          });
+
+          const hasLocal = localReports.some((item) => item.gameId === stored.id);
+          if (hasReport) {
+            nextReportIds.add(stored.id);
+            if (!hasLocal) {
+              const remoteReport = await pullReport(stored.id).catch(() => null);
+              if (remoteReport) {
+                await reportRepository.save({
+                  gameId: stored.id,
+                  report: remoteReport,
+                  createdAt: new Date().toISOString(),
+                });
+              }
+            }
+          } else {
+            const localReport = localReports.find((item) => item.gameId === stored.id);
+            if (localReport) {
+              await pushReport(stored.id, localReport.report).catch(() => undefined);
+              nextReportIds.add(stored.id);
+            }
+          }
+        }
+
+        if (!cancelled) {
+          setHistory(await gameRepository.list(user.id));
+          setReportIds(nextReportIds);
+        }
+      } catch {
+        if (!cancelled) {
+          setNotice("No se pudo sincronizar. Las partidas quedan guardadas localmente.");
+        }
+      }
+    };
+
+    void sync().catch(() => {
+      if (!cancelled) setNotice("No se pudo leer el historial");
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, ownerId]);
 
   useEffect(() => {
     if (importSignal > lastImportSignal.current) {
@@ -144,7 +213,6 @@ export function AnalyzeView({
     setPlayers({ white: meta.white, black: meta.black });
     setFinishedAt(record.finishedAt);
     setPlayerColor(record.playerColor);
-    setOrientation(record.playerColor);
     setSource(record.levelId === "imported" ? "imported" : "played");
     setReport(null);
     setSelectedPly(null);
@@ -184,7 +252,7 @@ export function AnalyzeView({
     try {
       const { game: loaded, meta } = createGameFromPgn(record.pgn);
       await showGame(record, loaded, meta);
-      await refresh();
+      setHistory(await gameRepository.list(ownerId));
     } catch {
       setNotice("No se pudo abrir la partida");
     }
@@ -225,9 +293,34 @@ export function AnalyzeView({
         .catch(() => undefined);
     }
 
-    await refresh();
+    setHistory(await gameRepository.list(ownerId));
     await showGame(record, input.game, input.meta);
     setNotice("Partida importada. Analizala cuando quieras.");
+  }
+
+  async function handleImportLocal(): Promise<void> {
+    if (!user || importing || localCount === 0) return;
+    setImporting(true);
+    try {
+      const local = await gameRepository.list(LOCAL_OWNER, 100);
+      const reports = await reportRepository.list();
+      for (const entry of local) {
+        const owned: SavedGame = { ...entry, ownerId: user.id };
+        await gameRepository.save(owned);
+        await pushGame(owned)
+          .then(() => gameRepository.markSynced(owned.id, new Date().toISOString()))
+          .catch(() => undefined);
+        const storedReport = reports.find((item) => item.gameId === owned.id);
+        if (storedReport) {
+          await pushReport(owned.id, storedReport.report).catch(() => undefined);
+        }
+      }
+      setLocalCount(0);
+      setHistory(await gameRepository.list(user.id));
+      setNotice("Partidas locales importadas a tu cuenta.");
+    } finally {
+      setImporting(false);
+    }
   }
 
   async function handleAnalyze(): Promise<void> {
@@ -293,17 +386,6 @@ export function AnalyzeView({
   const selectedMove = selected;
   const canAnalyze = Boolean(game && gameId && engineStatus === "ready" && !analyzing);
 
-  function exportPgnFile(): void {
-    if (!game) return;
-    downloadPgn({
-      moves: game.moves,
-      white: players.white,
-      black: players.black,
-      playedAt: finishedAt,
-      result: game.result,
-    });
-  }
-
   if (!game) {
     return (
       <section className={styles.emptyPage}>
@@ -350,7 +432,7 @@ export function AnalyzeView({
               localCount={user ? localCount : 0}
               importing={importing}
               onImport={() => setImportOpen(true)}
-              onImportLocal={() => void importLocal()}
+              onImportLocal={() => void handleImportLocal()}
               onOpenGame={(id) => void openRecord(id)}
             />
           </div>
@@ -374,7 +456,7 @@ export function AnalyzeView({
           localCount={user ? localCount : 0}
           importing={importing}
           onImport={() => setImportOpen(true)}
-          onImportLocal={() => void importLocal()}
+          onImportLocal={() => void handleImportLocal()}
           onOpenGame={(id) => void openRecord(id)}
         />
       </aside>
@@ -394,14 +476,6 @@ export function AnalyzeView({
             <span className={styles.resultBadge}>{formatResult(game.result)}</span>
             <span>{game.moves.length} jugadas</span>
             <span>{playerColor === "white" ? "Blancas" : "Negras"}</span>
-            <button
-              type="button"
-              className={styles.secondary}
-              onClick={exportPgnFile}
-              aria-label="Exportar la partida en PGN"
-            >
-              Exportar PGN
-            </button>
           </div>
         </header>
 
@@ -410,7 +484,7 @@ export function AnalyzeView({
           <div className={styles.boardColumn}>
             <AnalysisBoard
               fen={displayFen}
-              orientation={orientation}
+              orientation={playerColor}
               whiteName={players.white}
               blackName={players.black}
               bestUci={selectedMove?.bestUci}
@@ -438,15 +512,6 @@ export function AnalyzeView({
                 disabled={!report}
               >
                 ⏭
-              </button>
-              <button
-                type="button"
-                aria-label="Girar tablero"
-                onClick={() =>
-                  setOrientation((current) => (current === "white" ? "black" : "white"))
-                }
-              >
-                ⇅
               </button>
             </div>
 
