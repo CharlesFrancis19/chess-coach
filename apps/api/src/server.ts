@@ -12,8 +12,6 @@ export interface BuildServerOptions {
   env?: NodeJS.ProcessEnv;
 }
 
-const DEFAULT_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:8080"];
-
 function parseOrigins(env: NodeJS.ProcessEnv): string[] | true {
   const configured = env.WEB_ORIGIN?.split(",")
     .map((origin) => origin.trim())
