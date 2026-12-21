@@ -1,5 +1,3 @@
-import type { GithubConfig } from "../../config.js";
-
 export interface GithubProfile {
   id: string;
   login: string;
@@ -23,11 +21,29 @@ interface GithubEmail {
   verified: boolean;
 }
 
+export interface GithubConfig {
+  clientId: string;
+  clientSecret: string;
+  callbackUrl: string;
+}
+
 const API_HEADERS = {
   accept: "application/vnd.github+json",
   "user-agent": "chess-coach",
   "x-github-api-version": "2022-11-28",
 };
+
+export function readGithubConfig(env: NodeJS.ProcessEnv): GithubConfig | null {
+  const clientId = env.GITHUB_CLIENT_ID;
+  const clientSecret = env.GITHUB_CLIENT_SECRET;
+  const callbackUrl = env.GITHUB_CALLBACK_URL;
+
+  if (!clientId || !clientSecret || !callbackUrl) {
+    return null;
+  }
+
+  return { clientId, clientSecret, callbackUrl };
+}
 
 export function createGithubClient(config: GithubConfig): GithubClient {
   return {
