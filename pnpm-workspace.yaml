@@ -4,6 +4,3 @@ packages:
 
 allowBuilds:
   esbuild: true
-
-minimumReleaseAgeExclude:
-  - fastify@5.12.9
