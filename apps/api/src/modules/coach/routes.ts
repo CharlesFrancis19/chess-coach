@@ -62,6 +62,7 @@ export const coachRoutes: FastifyPluginAsync<CoachRoutesOptions> = async (app, o
         report: body.report,
         plies: body.plies,
         ...(body.question ? { question: body.question } : {}),
+        ...(body.history ? { history: body.history } : {}),
         language: body.language,
         provider,
         model,
