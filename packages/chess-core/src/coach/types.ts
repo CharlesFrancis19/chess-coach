@@ -1,5 +1,5 @@
-import type { Color, Phase } from "../model/index.js";
-import type { GameReport } from "../report/index.js";
+import type { Color, Phase } from "../model/chess.js";
+import type { GameReport } from "../report/types.js";
 
 export interface CoachClaim {
   id: string;
@@ -26,11 +26,6 @@ export interface CitationCheck {
 
 export type PromptLanguage = "es" | "en";
 
-export interface CoachHistoryEntry {
-  role: "user" | "coach";
-  text: string;
-}
-
 export interface EvidenceMistake {
   ply: number;
   moveNumber: number;
@@ -50,8 +45,6 @@ export interface CoachEvidence {
   weaknesses: { id: string; label: string; plies: number[]; count: number }[];
   /** Únicas jugadas que el modelo puede citar. */
   allowedPlies: number[];
-  /** Turnos previos de la conversación, ya recortados. */
-  history?: CoachHistoryEntry[];
   question?: string;
 }
 
@@ -61,7 +54,6 @@ export interface BuildEvidenceInput {
   language?: PromptLanguage;
   playerColor?: Color;
   question?: string;
-  history?: CoachHistoryEntry[];
   /** Máximo de errores incluidos, ordenados por pérdida. */
   maxMistakes?: number;
 }
