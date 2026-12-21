@@ -4,8 +4,8 @@ import { makeFen } from "chessops/fen";
 import { makeUci } from "chessops/util";
 import type { Position } from "chessops/chess";
 
-import type { Color, GameMeta, Ply } from "../model/index.js";
-import { PgnError } from "../shared/index.js";
+import type { Color, GameMeta, Ply } from "../model/chess.js";
+import { PgnError } from "../shared/errors.js";
 import { nonPawnMaterial, phaseFor, type PhaseConfig } from "./phase.js";
 
 export interface ParsedGame {
@@ -42,9 +42,7 @@ export function parseGame(pgn: string, config: PhaseConfig = {}): ParsedGame {
   let index = 0;
 
   for (const node of game.moves.mainline()) {
-    // `isEnd()` también incluye material insuficiente; acá interesa cortar
-    // solo cuando no quedan jugadas legales (mate o ahogado).
-    if (position.isCheckmate() || position.isStalemate()) {
+    if (position.isEnd()) {
       break;
     }
     const move = parseSan(position, node.san);
