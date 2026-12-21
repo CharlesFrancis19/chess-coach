@@ -1,7 +1,5 @@
 import { AuthPage } from "../features/auth/AuthPage";
-import { ProgressPage } from "../features/progress/ProgressPage";
-import { SettingsPage } from "../features/settings/SettingsPage";
-import { App } from "./App";
+import { AppShell } from "./AppShell";
 import { usePathname } from "./router";
 
 export function Root() {
@@ -15,13 +13,5 @@ export function Root() {
     return <AuthPage mode="register" />;
   }
 
-  if (pathname === "/settings") {
-    return <SettingsPage />;
-  }
-
-  if (pathname === "/progress") {
-    return <ProgressPage />;
-  }
-
-  return <App />;
+  return <AppShell />;
 }
