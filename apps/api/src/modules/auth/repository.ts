@@ -1,7 +1,7 @@
 import { and, desc, eq, lt, ne } from "drizzle-orm";
 
 import type { Database } from "../../db/client.js";
-import { sessions, users } from "../../db/schema.js";
+import { oauthAccounts, sessions, users } from "../../db/schema.js";
 
 export interface UserRow {
   id: string;
@@ -29,17 +29,68 @@ export async function findUserByEmail(db: Database, email: string): Promise<User
   return row ?? null;
 }
 
-export async function findUserById(
-  db: Database,
-  userId: string,
-): Promise<{ id: string; passwordHash: string | null } | null> {
+export async function findUserById(db: Database, userId: string): Promise<UserRow | null> {
   const [row] = await db
-    .select({ id: users.id, passwordHash: users.passwordHash })
+    .select({
+      id: users.id,
+      email: users.email,
+      passwordHash: users.passwordHash,
+      failedLoginCount: users.failedLoginCount,
+      lockedUntil: users.lockedUntil,
+      createdAt: users.createdAt,
+    })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
 
   return row ?? null;
+}
+
+export async function createOauthUser(
+  db: Database,
+  email: string,
+): Promise<{ id: string; email: string; createdAt: Date }> {
+  const [row] = await db
+    .insert(users)
+    .values({ email, emailVerifiedAt: new Date() })
+    .returning({ id: users.id, email: users.email, createdAt: users.createdAt });
+
+  if (!row) {
+    throw new Error("No se pudo crear el usuario");
+  }
+
+  return row;
+}
+
+export async function findOauthAccount(
+  db: Database,
+  provider: string,
+  providerAccountId: string,
+): Promise<{ userId: string } | null> {
+  const [row] = await db
+    .select({ userId: oauthAccounts.userId })
+    .from(oauthAccounts)
+    .where(
+      and(
+        eq(oauthAccounts.provider, provider),
+        eq(oauthAccounts.providerAccountId, providerAccountId),
+      ),
+    )
+    .limit(1);
+
+  return row ?? null;
+}
+
+export async function linkOauthAccount(
+  db: Database,
+  userId: string,
+  provider: string,
+  providerAccountId: string,
+): Promise<void> {
+  await db
+    .insert(oauthAccounts)
+    .values({ userId, provider, providerAccountId })
+    .onConflictDoNothing();
 }
 
 export async function createUser(
