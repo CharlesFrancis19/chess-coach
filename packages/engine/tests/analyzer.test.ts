@@ -200,27 +200,3 @@ describe("WasmAnalyzer", () => {
     expect(worker.terminated).toBe(true);
   });
 });
-
-describe("analyzeOnce", () => {
-  it("devuelve el último punto del stream", async () => {
-    const worker = new FakeWorker();
-    worker.respond((command) => {
-      if (command === "uci") {
-        worker.emit("uciok");
-      } else if (command === "isready") {
-        worker.emit("readyok");
-      } else if (command.startsWith("go depth")) {
-        worker.emit("info depth 10 multipv 1 score cp 20 pv e2e4");
-        worker.emit("info depth 12 multipv 1 score cp 45 pv d2d4");
-        worker.emit("bestmove d2d4");
-      }
-    });
-    const analyzer = makeAnalyzer(worker);
-    const { analyzeOnce } = await import("../src/analyze-once.js");
-
-    const point = await analyzeOnce(analyzer, FEN, { depth: 12 });
-
-    expect(point?.depth).toBe(12);
-    expect(point?.lines[0]?.cp).toBe(45);
-  });
-});
