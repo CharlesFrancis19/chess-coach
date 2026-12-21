@@ -76,8 +76,8 @@
 
 .settings {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.6rem;
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
 }
 
 .field {
@@ -191,6 +191,93 @@
   background: rgb(159 45 45 / 8%);
   color: var(--danger);
   font-size: 0.8rem;
+}
+
+.context {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.7rem;
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--paper-2);
+}
+
+.contextHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.contextKicker {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.54rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.contextMove {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+}
+
+.contextData,
+.contextLine {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.contextLine {
+  color: var(--ink);
+}
+
+.best,
+.good {
+  color: var(--accent);
+}
+
+.inaccuracy {
+  color: var(--warn);
+}
+
+.mistake,
+.blunder {
+  color: var(--danger);
+}
+
+.blunder {
+  font-weight: 700;
+}
+
+.explain {
+  align-self: flex-start;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.explain:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.explanation {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--line);
 }
 
 .chat {
