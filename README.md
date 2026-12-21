@@ -82,7 +82,7 @@ pnpm install
 
 | Variable       | Default                 | Purpose            |
 | -------------- | ----------------------- | ------------------ |
-| `VITE_API_URL` | `http://localhost:3001` | Coach API base URL |
+| `VITE_API_URL` | empty (relative `/api`) | Coach API base URL. Leave unset for the same-origin default: Vite proxies `/api` to `localhost:3001` in development, and nginx/Vercel do the same in production. Set it only to point the web app at a different API origin. |
 
 ### API
 
