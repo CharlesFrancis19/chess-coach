@@ -6,7 +6,7 @@ import { INITIAL_FEN } from "chessops/fen";
 import { makeUci, parseUci, squareRank } from "chessops/util";
 
 import type { Color } from "../model/index.js";
-import { GameError } from "../shared/errors.js";
+import { GameError } from "../shared/index.js";
 import { loadPosition } from "./position.js";
 import type { GameMove, GameState, GameStatus, PgnResult } from "./types.js";
 
