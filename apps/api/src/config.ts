@@ -16,6 +16,9 @@ export const envSchema = z.object({
   COACH_MODEL: optional(z.string().min(1)),
   COACH_REASONING: optional(z.enum(reasoningLevels)),
   COACH_API_KEY: optional(z.string().min(1)),
+  GITHUB_CLIENT_ID: optional(z.string().min(1)),
+  GITHUB_CLIENT_SECRET: optional(z.string().min(1)),
+  GITHUB_CALLBACK_URL: optional(z.string().url()),
 });
 
 export type AppConfig = z.infer<typeof envSchema>;
