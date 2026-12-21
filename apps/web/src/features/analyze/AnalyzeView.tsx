@@ -22,7 +22,8 @@ import {
   reportRepository,
   type SavedGame,
 } from "../../shared/db";
-import { pullGames, pullReport, pushGame, pushReport } from "../../shared/games-api";
+import { pullReport, pushGame, pushReport } from "../../shared/games-api";
+import { useGameLibrary } from "./use-game-library";
 import { AnalysisBoard } from "./AnalysisBoard";
 import { EvalBar } from "./EvalBar";
 import { LibraryRail } from "./LibraryRail";
@@ -73,13 +74,18 @@ export function AnalyzeView({
 }: AnalyzeViewProps) {
   const { user } = useAuth();
   const ownerId = user?.id ?? LOCAL_OWNER;
-
-  const [history, setHistory] = useState<SavedGame[]>([]);
-  const [reportIds, setReportIds] = useState<Set<string>>(() => new Set());
-  const [localCount, setLocalCount] = useState(0);
-  const [importing, setImporting] = useState(false);
+  const {
+    history,
+    reportIds,
+    localCount,
+    notice,
+    setNotice,
+    setReportIds,
+    importing,
+    refresh,
+    importLocal,
+  } = useGameLibrary();
   const [importOpen, setImportOpen] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const [game, setGame] = useState<GameState | null>(null);
   const [gameId, setGameId] = useState<string | null>(null);
@@ -101,83 +107,6 @@ export function AnalyzeView({
   const analysisAbort = useRef<AbortController | null>(null);
   const lastImportSignal = useRef(0);
   const lastOpenGame = useRef(0);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const loadLocal = async (): Promise<void> => {
-      const games = await gameRepository.list(ownerId, 100);
-      const reports = await reportRepository.list();
-      const locals = await gameRepository.list(LOCAL_OWNER, 100);
-      if (cancelled) return;
-      setHistory(games);
-      setReportIds(new Set(reports.map((entry) => entry.gameId)));
-      setLocalCount(locals.length);
-    };
-
-    const sync = async (): Promise<void> => {
-      await loadLocal();
-      if (!user) return;
-
-      try {
-        for (const pending of await gameRepository.listUnsynced(user.id)) {
-          await pushGame(pending);
-          await gameRepository.markSynced(pending.id, new Date().toISOString());
-        }
-
-        const remote = await pullGames();
-        const localReports = await reportRepository.list();
-        const nextReportIds = new Set(localReports.map((entry) => entry.gameId));
-
-        for (const entry of remote) {
-          const { hasReport, ...stored } = entry;
-          await gameRepository.save({
-            ...stored,
-            ownerId: user.id,
-            syncedAt: new Date().toISOString(),
-          });
-
-          const hasLocal = localReports.some((item) => item.gameId === stored.id);
-          if (hasReport) {
-            nextReportIds.add(stored.id);
-            if (!hasLocal) {
-              const remoteReport = await pullReport(stored.id).catch(() => null);
-              if (remoteReport) {
-                await reportRepository.save({
-                  gameId: stored.id,
-                  report: remoteReport,
-                  createdAt: new Date().toISOString(),
-                });
-              }
-            }
-          } else {
-            const localReport = localReports.find((item) => item.gameId === stored.id);
-            if (localReport) {
-              await pushReport(stored.id, localReport.report).catch(() => undefined);
-              nextReportIds.add(stored.id);
-            }
-          }
-        }
-
-        if (!cancelled) {
-          setHistory(await gameRepository.list(user.id));
-          setReportIds(nextReportIds);
-        }
-      } catch {
-        if (!cancelled) {
-          setNotice("No se pudo sincronizar. Las partidas quedan guardadas localmente.");
-        }
-      }
-    };
-
-    void sync().catch(() => {
-      if (!cancelled) setNotice("No se pudo leer el historial");
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user, ownerId]);
 
   useEffect(() => {
     if (importSignal > lastImportSignal.current) {
@@ -252,7 +181,7 @@ export function AnalyzeView({
     try {
       const { game: loaded, meta } = createGameFromPgn(record.pgn);
       await showGame(record, loaded, meta);
-      setHistory(await gameRepository.list(ownerId));
+      await refresh();
     } catch {
       setNotice("No se pudo abrir la partida");
     }
@@ -293,34 +222,9 @@ export function AnalyzeView({
         .catch(() => undefined);
     }
 
-    setHistory(await gameRepository.list(ownerId));
+    await refresh();
     await showGame(record, input.game, input.meta);
     setNotice("Partida importada. Analizala cuando quieras.");
-  }
-
-  async function handleImportLocal(): Promise<void> {
-    if (!user || importing || localCount === 0) return;
-    setImporting(true);
-    try {
-      const local = await gameRepository.list(LOCAL_OWNER, 100);
-      const reports = await reportRepository.list();
-      for (const entry of local) {
-        const owned: SavedGame = { ...entry, ownerId: user.id };
-        await gameRepository.save(owned);
-        await pushGame(owned)
-          .then(() => gameRepository.markSynced(owned.id, new Date().toISOString()))
-          .catch(() => undefined);
-        const storedReport = reports.find((item) => item.gameId === owned.id);
-        if (storedReport) {
-          await pushReport(owned.id, storedReport.report).catch(() => undefined);
-        }
-      }
-      setLocalCount(0);
-      setHistory(await gameRepository.list(user.id));
-      setNotice("Partidas locales importadas a tu cuenta.");
-    } finally {
-      setImporting(false);
-    }
   }
 
   async function handleAnalyze(): Promise<void> {
@@ -432,7 +336,7 @@ export function AnalyzeView({
               localCount={user ? localCount : 0}
               importing={importing}
               onImport={() => setImportOpen(true)}
-              onImportLocal={() => void handleImportLocal()}
+              onImportLocal={() => void importLocal()}
               onOpenGame={(id) => void openRecord(id)}
             />
           </div>
@@ -456,7 +360,7 @@ export function AnalyzeView({
           localCount={user ? localCount : 0}
           importing={importing}
           onImport={() => setImportOpen(true)}
-          onImportLocal={() => void handleImportLocal()}
+          onImportLocal={() => void importLocal()}
           onOpenGame={(id) => void openRecord(id)}
         />
       </aside>
