@@ -1,5 +1,5 @@
 import type { Color } from "../model/index.js";
-import { GameError } from "../shared/index.js";
+import { GameError } from "../shared/errors.js";
 import type { ClockState, TimeControl } from "./types.js";
 
 function msFor(clock: ClockState, side: Color): number {
