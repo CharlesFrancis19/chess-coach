@@ -1,81 +1,64 @@
 # Chess Coach
 
-Ajedrez con análisis de Stockfish y un coach de IA que **solo puede explicar lo que el motor midió**.
+Cliente de ajedrez con análisis de Stockfish en el navegador y un coach de IA que responde con evidencia estructurada.
 
-> El análisis produce un artefacto determinístico. El coach lo narra. Si inventa una jugada, es un bug.
+## Requisitos
 
-## Por qué
+- Node.js 22+
+- pnpm 12
+- Docker (opcional, para self-host)
 
-Los analizadores de ajedrez te muestran números: `+1.2`, "error grave", una flecha con la mejor jugada. No te explican _por qué_ ni qué entrenar. Los chatbots de ajedrez hacen lo contrario: escriben lindo, pero alucinan jugadas y evaluaciones.
+## Instalación
 
-Este proyecto une las dos mitades con una regla dura: **el modelo de lenguaje recibe únicamente evidencia estructurada del motor y cada afirmación debe citar una jugada del reporte**. Un validador determinístico rechaza las citas que no existen. La alucinación deja de ser una opinión y pasa a ser una métrica: `citas inválidas / citas totales`.
-
-Como pieza de portfolio cubre cosas que un CRUD no cubre: hablar UCI con un motor externo, modelar un dominio complejo (PGN, SAN, centipawns) y usar IA acotada por evidencia verificable.
-
-## Cómo
-
-```
-Navegador                                          Servidor
-┌──────────────────────────────────────┐          ┌────────────────────────┐
-│ React + Vite                         │          │ Fastify                │
-│  ├── tablero y partida vs motor      │          │  ├── /api/coach  ──────┼──► DeepSeek
-│  ├── análisis (Stockfish WASM)       │  SSE     │  │   valida esquema y  │    OpenAI
-│  │    └── Worker + UCI               │ ───────► │  │   citas             │    Anthropic
-│  ├── reporte determinístico          │          │  └── /api/lichess      │
-│  └── IndexedDB (partidas, caché)     │          └────────────────────────┘
-└──────────────────────────────────────┘
+```bash
+pnpm install
 ```
 
-1. Jugás contra Stockfish o importás un PGN.
-2. El motor analiza cada posición. La evaluación de una posición y la siguiente alcanzan para calcular la pérdida en centipeones de cada jugada.
-3. `chess-core` arma un `GameReport`: jugadas clasificadas, precisión, debilidades y líneas mejores.
-4. El coach recibe solo los errores seleccionados como evidencia y devuelve afirmaciones con citas.
-5. El validador verifica que cada cita exista en el reporte.
+## Scripts
+
+| Comando            | Qué hace                         |
+| ------------------ | -------------------------------- |
+| `pnpm dev`         | Web en `http://localhost:5173`   |
+| `pnpm dev:web`     | Solo la web                      |
+| `pnpm build`       | Compila paquetes y web           |
+| `pnpm preview`     | Sirve el build de la web         |
+| `pnpm typecheck`   | TypeScript en todos los paquetes |
+| `pnpm lint`        | ESLint                           |
+| `pnpm test`        | Vitest                           |
+| `pnpm arch:check`  | Fronteras de dependencias        |
+| `pnpm check`       | Pipeline completo                |
+| `pnpm docker:up`   | Web + API con Docker             |
+| `pnpm docker:down` | Baja los contenedores            |
 
 ## Estructura
 
 ```
-packages/chess-core   Dominio determinístico en módulos: shared, model, notation, evaluation, report, coach.
-packages/engine       Adaptador UCI para Stockfish: parser, niveles y Worker con cancelación.
-apps/web              React + Vite + Stockfish WASM. (Fase 2)
-apps/api              Fastify: coach multi-proveedor y proxy de Lichess. (Fase 4)
+packages/chess-core   Dominio determinístico: PGN, CPL, reporte, citas, reloj.
+packages/engine       Adaptador UCI para Stockfish: parser, niveles, Worker.
+apps/web              React + Vite + Stockfish WASM + IndexedDB.
+apps/api              Fastify: coach multi-proveedor.
 ```
 
-## Estado
+## Variables de entorno
 
-| Fase | Alcance                               | Estado    |
-| ---- | ------------------------------------- | --------- |
-| 0    | Monorepo, CI, licencia, documentación | Hecha     |
-| 1    | `chess-core` con tests                | Hecha     |
-| 2    | Motor + tablero jugable               | Pendiente |
-| 3    | Análisis, progreso y reporte          | Pendiente |
-| 4    | Coach multi-proveedor                 | Pendiente |
-| 5    | Docker, deploy, pulido                | Pendiente |
+### Web
 
-Detalle y criterios de aceptación en [`docs/03-roadmap.md`](docs/03-roadmap.md).
+| Variable       | Default                 | Uso                      |
+| -------------- | ----------------------- | ------------------------ |
+| `VITE_API_URL` | `http://localhost:3001` | Base de la API del coach |
 
-## Desarrollo
+### API
 
-Requiere Node 22 y pnpm 12.
+| Variable          | Default             | Uso                              |
+| ----------------- | ------------------- | -------------------------------- |
+| `PORT`            | `3001`              | Puerto                           |
+| `WEB_ORIGIN`      | cualquier origen    | Orígenes CORS separados por coma |
+| `COACH_PROVIDER`  | `deepseek`          | Proveedor en modo `env`          |
+| `COACH_MODEL`     | `deepseek-v4-flash` | Modelo en modo `env`             |
+| `COACH_REASONING` | `medium`            | `low`, `medium` o `high`         |
+| `COACH_API_KEY`   | vacío               | Si existe, la API usa modo `env` |
 
-```bash
-pnpm install
-pnpm format:check
-pnpm typecheck
-pnpm lint
-pnpm arch:check
-pnpm test
-pnpm build
-```
-
-## Coach
-
-La web puede usar la API del coach de dos formas:
-
-- **BYOK (por defecto):** pegás tu API key en el panel del coach. Queda en IndexedDB, viaja en el header `x-coach-key` y nunca se guarda en el servidor.
-- **Self-host:** ponés `COACH_API_KEY` en el `.env` y la API usa esa clave.
-
-Proveedores: DeepSeek, OpenAI, Anthropic y Google. El modelo se puede editar porque los IDs cambian.
+Sin `COACH_API_KEY`, la web pide la key al usuario y la guarda en IndexedDB.
 
 ## Docker
 
@@ -87,22 +70,28 @@ pnpm docker:up
 - Web: http://localhost:8080
 - API: http://localhost:3001/api/health
 
-Sin `COACH_API_KEY` en `.env`, la web pide la key en el panel (modo BYOK).
+## Deploy
 
-## Producción
+La web y la API se despliegan desde la raíz del monorepo con configuraciones locales:
 
-- Web: https://chess-coach-web-dun.vercel.app
-- API: https://chess-coach-api-six.vercel.app/api/health
+```bash
+vercel deploy --prod --yes --local-config vercel.api.json
+vercel deploy --prod --yes --local-config vercel.web.json
+```
+
+Detalle en [`docs/deploy.md`](docs/deploy.md).
 
 ## Documentación
 
-- [`docs/00-objetivo.md`](docs/00-objetivo.md) — objetivo, problema y criterios de éxito.
-- [`docs/01-arquitectura.md`](docs/01-arquitectura.md) — paquetes, contratos y flujo de datos.
-- [`docs/02-contrato-coach.md`](docs/02-contrato-coach.md) — evidencia, citas y proveedores.
-- [`docs/03-roadmap.md`](docs/03-roadmap.md) — fases y definición de terminado.
-- [`docs/04-decisiones.md`](docs/04-decisiones.md) — ADRs.
-- [`docs/05-estado-y-contexto.md`](docs/05-estado-y-contexto.md) — **handoff**: qué está hecho y qué sigue.
+- [`docs/api.md`](docs/api.md) — endpoints y contratos.
+- [`docs/schema.md`](docs/schema.md) — esquema de datos local.
+- [`docs/deploy.md`](docs/deploy.md) — Docker y Vercel.
+- [`docs/security.md`](docs/security.md) — manejo de claves y límites.
+
+## Tests
+
+157 tests: 105 de `chess-core`, 32 de `engine`, 10 de `web` y 10 de `api`.
 
 ## Licencia
 
-GPL-3.0-or-later. `chessops` y `stockfish` también son GPL-3.0, así que la licencia del proyecto es la misma. Si en algún momento se quisiera cerrar el código, habría que reemplazar `chessops` por `chess.js` (BSD-2).
+GPL-3.0-or-later. `chessops` y `stockfish` son GPL-3.0.
