@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "pnpm --filter @hearty22/chess-core build && pnpm --filter @hearty22/chess-api build",
+  "buildCommand": "pnpm --filter @hearty22/chess-core build && pnpm --filter @hearty22/chess-contracts build && pnpm --filter @hearty22/chess-api build",
   "functions": {
     "api/index.ts": {
       "maxDuration": 60
