@@ -5,7 +5,6 @@ import {
   createGame,
   exportPgn,
   flagOnTime,
-  isFlagged,
   needsPromotion,
   pauseClock,
   playUci,
@@ -14,17 +13,20 @@ import {
   switchTurn,
   type ClockState,
   type Color,
+  type GameReport,
   type GameState,
 } from "@hearty22/chess-core";
 import { getLevel, movetimeFor } from "@hearty22/chess-engine";
 
-import { useNow } from "../entities/clock/useNow";
+import { analyzeGame } from "../entities/analysis/analyze-game";
+import { useFlagWatcher } from "../entities/clock/useFlagWatcher";
 import { useEngine } from "../entities/engine/useEngine";
 import { AnalysisPanel } from "../features/analysis/AnalysisPanel";
 import { HistoryPanel } from "../features/history/HistoryPanel";
+import { ReportPanel } from "../features/report/ReportPanel";
 import { BoardPanel } from "../features/play/BoardPanel";
 import { SettingsPanel } from "../features/settings/SettingsPanel";
-import { gameRepository, type SavedGame } from "../shared/db";
+import { evalCache, gameRepository, reportRepository, type SavedGame } from "../shared/db";
 import { formatResult } from "../shared/format";
 import { DEFAULT_SETTINGS, getTimeControl, type GameSettings } from "../shared/settings";
 import styles from "./App.module.css";
@@ -88,32 +90,39 @@ export function App() {
   const [notice, setNotice] = useState<string | null>(null);
   const [history, setHistory] = useState<SavedGame[]>([]);
   const [engineAttempt, setEngineAttempt] = useState(0);
+  const [report, setReport] = useState<GameReport | null>(null);
+  const [reportGameId, setReportGameId] = useState<string | null>(null);
+  const [reportGameIds, setReportGameIds] = useState<Set<string>>(() => new Set());
+  const [analyzing, setAnalyzing] = useState(false);
+  const [progress, setProgress] = useState<{
+    phase: "base" | "deep";
+    done: number;
+    total: number;
+  } | null>(null);
+  const [reviewPly, setReviewPly] = useState<number | null>(null);
 
   const savedRef = useRef<string | null>(null);
   const engineBusy = useRef(false);
   const gameToken = useRef(0);
+  const analysisAbort = useRef<AbortController | null>(null);
 
   const turn: Color = game.moves.length % 2 === 0 ? "white" : "black";
   const engineColor = opposite(settings.playerColor);
-  const clockActive = Boolean(clock && clock.running && game.status === "active");
-  const now = useNow(clockActive);
 
   useEffect(() => {
     void gameRepository
       .list()
       .then(setHistory)
       .catch(() => setNotice("No se pudo leer el historial"));
+    void reportRepository
+      .list()
+      .then((entries) => setReportGameIds(new Set(entries.map((entry) => entry.gameId))))
+      .catch(() => undefined);
   }, []);
 
-  useEffect(() => {
-    if (!clock || game.status !== "active" || !clock.running) {
-      return;
-    }
-    if (!isFlagged(clock, clock.running, now)) {
-      return;
-    }
-    setGame(flagOnTime(game, clock.running));
-  }, [now, clock, game]);
+  useFlagWatcher(clock, game.status === "active", (side) => {
+    setGame((current) => (current.status === "active" ? flagOnTime(current, side) : current));
+  });
 
   useEffect(() => {
     if (engineStatus !== "ready" || !analyzer.current) {
@@ -251,12 +260,18 @@ export function App() {
     gameToken.current += 1;
     savedRef.current = null;
     setSettings(next);
+    analysisAbort.current?.abort();
     setGame(createGame());
     setGameId(crypto.randomUUID());
     setStartedAt(new Date().toISOString());
     setPromotion(null);
     setNotice(null);
     setThinking(false);
+    setReport(null);
+    setReportGameId(null);
+    setReviewPly(null);
+    setAnalyzing(false);
+    setProgress(null);
 
     const control = getTimeControl(next.timeControlId);
     if (control.initialMs > 0) {
@@ -276,6 +291,78 @@ export function App() {
     setNotice(null);
     setEngineAttempt((current) => current + 1);
   }
+
+  async function handleAnalyzeGame(): Promise<void> {
+    const instance = analyzer.current;
+    if (!instance || analyzing) {
+      return;
+    }
+
+    const controller = new AbortController();
+    analysisAbort.current = controller;
+    setAnalyzing(true);
+    setProgress(null);
+    setNotice(null);
+    setReviewPly(null);
+
+    try {
+      const next = await analyzeGame({
+        game,
+        analyzer: instance,
+        cache: evalCache,
+        depth: 12,
+        deepDepth: 18,
+        deepCount: 8,
+        signal: controller.signal,
+        onProgress: setProgress,
+      });
+      if (controller.signal.aborted) {
+        return;
+      }
+      setReport(next);
+      setReportGameId(gameId);
+      await reportRepository.save({
+        gameId,
+        report: next,
+        createdAt: new Date().toISOString(),
+      });
+      setReportGameIds((current) => new Set(current).add(gameId));
+    } catch (cause) {
+      if (!controller.signal.aborted) {
+        setNotice(cause instanceof Error ? cause.message : "No se pudo analizar la partida");
+      }
+    } finally {
+      setAnalyzing(false);
+      setProgress(null);
+      analysisAbort.current = null;
+    }
+  }
+
+  async function handleOpenReport(id: string): Promise<void> {
+    const saved = await reportRepository.get(id);
+    if (!saved) {
+      setNotice("No se encontró el reporte");
+      return;
+    }
+    setReport(saved.report);
+    setReportGameId(id);
+    setReviewPly(saved.report.plies.length > 0 ? saved.report.plies.length - 1 : null);
+  }
+
+  function handleExitReview(): void {
+    setReviewPly(null);
+    if (reportGameId !== gameId) {
+      setReport(null);
+      setReportGameId(null);
+    }
+  }
+
+  const reviewing = reviewPly !== null && report !== null;
+  const displayFen =
+    reviewing && report && reviewPly !== null
+      ? (report.plies[reviewPly]?.fenAfter ?? game.fen)
+      : game.fen;
+  const reportForCurrentGame = report !== null && reportGameId === gameId;
 
   const engineLabel =
     engineStatus === "ready"
@@ -305,8 +392,9 @@ export function App() {
         <div className={styles.boardArea}>
           <BoardPanel
             game={game}
+            fen={displayFen}
+            interactive={!reviewing}
             clock={clock}
-            now={now}
             playerColor={settings.playerColor}
             thinking={thinking}
             statusText={statusTextFor(game, thinking, settings.playerColor, turn)}
@@ -318,9 +406,64 @@ export function App() {
             onResign={handleResign}
             onRetryEngine={handleRetryEngine}
           />
-          <p className={styles.resultLine}>
-            {formatResult(game.result)} · {game.moves.length} jugadas
-          </p>
+          <div className={styles.resultRow}>
+            <p className={styles.resultLine}>
+              {formatResult(game.result)} · {game.moves.length} jugadas
+            </p>
+            {reviewing && report && (
+              <button type="button" className={styles.reviewExit} onClick={handleExitReview}>
+                Volver {reportGameId === gameId ? "a la partida" : "al tablero"}
+              </button>
+            )}
+          </div>
+
+          {game.status !== "active" && !reportForCurrentGame && (
+            <div className={styles.analyzeBar}>
+              {analyzing ? (
+                <>
+                  <span className={styles.progress}>
+                    {progress
+                      ? `${progress.phase === "deep" ? "Profundizando" : "Analizando"} ${progress.done}/${progress.total}`
+                      : "Preparando análisis…"}
+                  </span>
+                  <button
+                    type="button"
+                    className={styles.cancelAnalysis}
+                    onClick={() => analysisAbort.current?.abort()}
+                  >
+                    Cancelar
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span className={styles.progress}>Profundidad 12 · 18 en los peores errores</span>
+                  <button
+                    type="button"
+                    className={styles.analyzeButton}
+                    onClick={() => void handleAnalyzeGame()}
+                    disabled={engineStatus !== "ready"}
+                  >
+                    Analizar partida
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
+          {reviewing && report && (
+            <p className={styles.reviewHint}>
+              Revisando jugada {Math.floor((reviewPly ?? 0) / 2) + 1} ·{" "}
+              {report.plies[reviewPly ?? 0]?.san ?? ""}
+            </p>
+          )}
+
+          {report && (
+            <ReportPanel
+              report={report}
+              selectedPly={reviewPly}
+              onSelectPly={(ply) => setReviewPly(ply)}
+            />
+          )}
         </div>
 
         <aside className={styles.sidebar}>
@@ -331,7 +474,11 @@ export function App() {
             ready={engineStatus === "ready"}
             onNotice={setNotice}
           />
-          <HistoryPanel games={history} />
+          <HistoryPanel
+            games={history}
+            reportGameIds={reportGameIds}
+            onOpenReport={(id) => void handleOpenReport(id)}
+          />
         </aside>
       </main>
 
