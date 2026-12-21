@@ -1,24 +1,7 @@
 import { Chess } from "chessops/chess";
 import { parseFen } from "chessops/fen";
 
-import { MATE_CP, type PositionEval } from "../model/index.js";
-import { GameError } from "../shared/index.js";
-
-/**
- * Evaluación determinística de posiciones terminales. El motor no devuelve
- * nada cuando no hay jugadas legales, así que el análisis la resuelve acá.
- */
-export function terminalEval(fen: string): PositionEval | null {
-  const position = loadPosition(fen);
-  if (position.isCheckmate()) {
-    // El lado que mueve está en mate: pierde.
-    return { cp: -MATE_CP };
-  }
-  if (position.isStalemate() || position.isInsufficientMaterial()) {
-    return { cp: 0 };
-  }
-  return null;
-}
+import { GameError } from "../shared/errors.js";
 
 /** Carga una posición desde FEN o falla con un error de dominio. */
 export function loadPosition(fen: string): Chess {
